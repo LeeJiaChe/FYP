@@ -15,6 +15,7 @@ const configuration = {
   signingSecret: serverEnvironment.session.signingSecret,
   runtime: serverEnvironment.runtime,
   hostedDomain: serverEnvironment.googleStudent.hostedDomain,
+  emailDomain: serverEnvironment.googleStudent.emailDomain,
   ttlMs: productPolicy.googleOnboardingTtlMs,
 } as const;
 

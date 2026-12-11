@@ -218,25 +218,24 @@ export async function getOperationsAnalytics(
       }
     }
 
-    // Unserved demand & Waitlist
+    const expiredStudents = new Set<string>();
     for (const w of trip.waitlistEntries) {
       overviewAcc.waitlistEntriesCount++;
       if (w.status === "EXPIRED") {
         overviewAcc.waitlistExpired++;
-        overviewAcc.unservedDemand++;
+        if (!w.outcomeReason || w.outcomeReason === "BOARDING_CAPACITY_CLOSED") expiredStudents.add(w.studentId ?? w.id);
       } else if (w.status === "PROMOTED") {
         overviewAcc.waitlistPromotedCount++;
       } else if (w.status === "WAITING") {
         overviewAcc.currentWaitingCount++;
       }
     }
-
-    for (const wi of trip.walkInIntents) {
-      if (wi.status === "REJECTED_FULL") {
-        overviewAcc.walkInsRejectedFull++;
-        overviewAcc.unservedDemand++;
-      }
-    }
+    const fullStudents = new Set(trip.walkInIntents.filter((intent) =>
+      intent.status === "REJECTED_FULL" && (intent.outcomeReason === "FINAL_CAPACITY_REJECTION" ||
+        (!intent.outcomeReason && trip.status === "ARRIVED")),
+    ).map((intent) => intent.studentId ?? intent.id));
+    overviewAcc.walkInsRejectedFull += fullStudents.size;
+    overviewAcc.unservedDemand += expiredStudents.size + fullStudents.size;
   }
 
   // 1. Line Performance Aggregations
@@ -308,18 +307,19 @@ export async function getOperationsAnalytics(
           }
         }
 
+        const expiredStudents = new Set<string>();
         for (const w of trip.waitlistEntries) {
           if (w.status === "EXPIRED") {
             acc.waitlistExpired++;
-            acc.unservedDemand++;
+            if (!w.outcomeReason || w.outcomeReason === "BOARDING_CAPACITY_CLOSED") expiredStudents.add(w.studentId ?? w.id);
           }
         }
-        for (const wi of trip.walkInIntents) {
-          if (wi.status === "REJECTED_FULL") {
-            acc.walkInsRejectedFull++;
-            acc.unservedDemand++;
-          }
-        }
+        const fullStudents = new Set(trip.walkInIntents.filter((intent) =>
+          intent.status === "REJECTED_FULL" && (intent.outcomeReason === "FINAL_CAPACITY_REJECTION" ||
+            (!intent.outcomeReason && trip.status === "ARRIVED")),
+        ).map((intent) => intent.studentId ?? intent.id));
+        acc.walkInsRejectedFull += fullStudents.size;
+        acc.unservedDemand += expiredStudents.size + fullStudents.size;
       }
 
       const detail: LineDirectionDetail = {

@@ -27,6 +27,7 @@ import {
   notFound,
   validationError,
 } from "@/shared/application/application-error";
+import { originServiceState, originRequestsSuspended } from "@/shared/domain/origin-service";
 import { productPolicy } from "@/shared/config/policies";
 import { systemClock, type Clock } from "@/shared/time/clock";
 import { currentOperationalSegmentPosition } from "../domain/operational-segment";
@@ -75,7 +76,9 @@ function mapPersistenceFailure(error: TripPersistenceError): never {
     case "TRIP_NOT_CANCELLABLE":
       throw conflict("Trip cannot be cancelled from its current state");
     case "TRIP_NOT_EDITABLE":
-      throw conflict("Only empty, not-started Trips may be rescheduled or reassigned");
+      throw conflict("Only empty future Trips may change planned time. Reassignment with existing passengers requires a reason before boarding.");
+    case "REPLACEMENT_NOT_COMPATIBLE":
+      throw conflict("Replacement Bus must be active and support the reserved seat and standing snapshots.");
     case "ACTOR_FORBIDDEN":
       throw forbidden("Actor is not authorized for this Trip operation");
   }
@@ -96,7 +99,7 @@ export async function scheduleTrip(
   try {
     return await createScheduledTripRecord(
       input,
-      productPolicy.normalBoardingCloseGraceMs,
+      0,
     );
   } catch (error) {
     if (error instanceof TripPersistenceError) mapPersistenceFailure(error);
@@ -240,7 +243,7 @@ export async function confirmBulkSchedule(
         ...(candidate.blockId ? { blockId: candidate.blockId } : {}),
         departureTime: candidate.departureTime.toISOString(),
       })),
-      productPolicy.normalBoardingCloseGraceMs,
+      0,
     );
     return { createdCount: trips.length, tripIds: trips.map((trip) => trip.id) };
   } catch (error) {
@@ -288,6 +291,8 @@ export async function listTrips(
 
   const now = clock.now();
   return trips.map((trip) => {
+    const serviceState = originServiceState(trip, now, productPolicy);
+    const serviceRequestsSuspended = originRequestsSuspended(serviceState);
     const routeStops =
       trip.tripStops.length > 0
         ? trip.tripStops.map((stop) => stop.stopName)
@@ -330,6 +335,7 @@ export async function listTrips(
         plannedDeparture: stop.plannedDeparture,
         boardingDeadline: stop.boardingDeadline,
         actualArrival: stop.actualArrival,
+        boardingStartedAt: stop.boardingStartedAt,
         actualDeparture: stop.actualDeparture,
         passedAt: stop.passedAt,
       })),
@@ -339,6 +345,8 @@ export async function listTrips(
       status: trip.status,
       expectedDelayMinutes: trip.delayMinutes,
       expectedDelayReason: trip.delayReason,
+      serviceState,
+      interruptedAt: trip.interruptedAt,
     };
 
     if (actor.role === "STUDENT") {
@@ -355,15 +363,16 @@ export async function listTrips(
             {
               tripStatus: trip.status,
               boardingPlannedDeparture: stop.plannedDeparture,
-              boardingActualArrival: stop.actualArrival,
+              boardingActualArrival: stop.boardingStartedAt ?? (trip.status === "NOT_STARTED" ? null : stop.actualArrival),
               boardingActualDeparture: stop.actualDeparture,
               boardingPassedAt: stop.passedAt,
+              serviceRequestsSuspended,
               studentCredit: trip.viewerCreditScore ?? productPolicy.initialCredit,
               now,
             },
             productPolicy,
             {
-              canCreateWalkInIntent: isWalkInIssuanceEligible(
+              canCreateWalkInIntent: !serviceRequestsSuspended && trip.standingCapacity > 0 && isWalkInIssuanceEligible(
                 now,
                 trip.status,
                 stop,
@@ -550,7 +559,7 @@ export async function updateScheduledTrip(
 ) {
   if (actor.role !== "ADMIN") throw forbidden("Admin role required");
   try {
-    return await updateScheduledTripRecord(tripId, input, clock.now());
+    return await updateScheduledTripRecord(tripId, input, clock.now(), actor.userId);
   } catch (error) {
     if (error instanceof TripPersistenceError) mapPersistenceFailure(error);
     throw error;

@@ -2,6 +2,7 @@ export interface StudentJourneyBooking {
   readonly status: string;
   readonly checkedInAt?: string | Date | null;
   readonly actualAlightedAt?: string | Date | null;
+  readonly actualBoardingStopDeparture?: string | Date | null;
   readonly trip?: {
     readonly departureTime?: string | Date | null;
     readonly status?: string | null;
@@ -43,7 +44,7 @@ export function classifyStudentJourney(
     booking.actualAlightedAt == null &&
     hasNonTerminalTrip(booking) &&
     Number.isFinite(departureMs) &&
-    departureMs >= nowMs
+    (booking.actualBoardingStopDeparture === null || departureMs >= nowMs)
   ) {
     return "UPCOMING";
   }

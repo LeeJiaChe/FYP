@@ -3,12 +3,15 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 
 import {
+  correctNoShowPenalty as correctNoShowPenaltyUseCase,
   processNoShowsAtTripStop as processNoShowsAtTripStopUseCase,
   reconcileNoShows as reconcileNoShowsUseCase,
   resolvePenaltyAppeal as resolvePenaltyAppealUseCase,
   submitPenaltyAppeal as submitPenaltyAppealUseCase,
 } from "./application/penalties";
 import { notifyRealtime } from "@/lib/realtime-client";
+import { productPolicy } from "@/shared/config/policies";
+import { reconcileStudentCreditRecords } from "./infrastructure/penalty.prisma.server";
 import { unauthenticated } from "@/shared/application/application-error";
 import { serverEnvironment } from "@/shared/config/env.server";
 
@@ -65,7 +68,12 @@ export async function reconcileNoShows(serviceSecret: string | null) {
   }
   const result = await reconcileNoShowsUseCase();
   for (const item of result.results) await publishPenaltyChanges(item);
+  const credit = await reconcileStudentCreditRecords(new Date(), productPolicy);
+  for (const studentId of credit) await notifyRealtime(`user:${studentId}`, "notification.changed", {
+    entityId: studentId, changedAt: new Date().toISOString(), reason: "CREDIT_RECOVERED",
+  });
   return {
+    creditReconciled: credit.length,
     candidateStops: result.candidateStops,
     processed: result.processed,
     promoted: result.promoted,
@@ -88,4 +96,14 @@ export async function resolvePenaltyAppeal(
     reason: "APPEAL_RESOLVED",
   });
   return result;
+}
+
+export async function correctNoShowPenalty(...args: Parameters<typeof correctNoShowPenaltyUseCase>) {
+  const { creditScore, penaltyId, tripId, studentId } = await correctNoShowPenaltyUseCase(...args);
+  const changedAt = new Date().toISOString();
+  await Promise.all([
+    notifyRealtime(`trip:${tripId}`, "trip.changed", { entityId: tripId, changedAt, reason: "PENALTY_CORRECTED" }),
+    notifyRealtime(`user:${studentId}`, "notification.changed", { entityId: studentId, changedAt, reason: "PENALTY_CORRECTED" }),
+  ]);
+  return { creditScore, penaltyId };
 }

@@ -12,6 +12,7 @@ async function resetDemoData(prisma: Prisma.TransactionClient) {
   await prisma.notification.deleteMany();
   await prisma.penaltyAppeal.deleteMany();
   await prisma.penalty.deleteMany();
+  await prisma.creditAdjustment.deleteMany();
   await prisma.reservedSeatSegment.deleteMany();
   await prisma.standingSegmentClaim.deleteMany();
   await prisma.walkInJourney.deleteMany();
@@ -54,7 +55,7 @@ async function createDemoTrip(transaction: Prisma.TransactionClient, input: {
   });
   const snapshot = buildTripSnapshot({
     originDeparture: input.departureTime,
-    boardingCloseGraceMs: productPolicy.normalBoardingCloseGraceMs,
+    boardingCloseGraceMs: 0,
     seatedCapacity: bus.seatedCapacity,
     standingCapacity: bus.standingCapacity,
     routeStops: route.routeStops.map((routeStop) => ({
@@ -603,7 +604,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
     [gentingOutbound.id, bus2.id, driver2.id, 12],
     [melatiInbound.id, bus2.id, driver1.id, 14],
     [melatiOutbound.id, bus2.id, driver2.id, 16],
-    [wangsaInbound.id, bus2.id, driver2.id, -0.5],
+    [wangsaInbound.id, bus1.id, driver2.id, -0.5],
   ] as const;
   const demoTrips = [];
   for (const [index, [routeId, busId, driverId, hoursFromNow]] of tripInputs.entries()) {
@@ -728,7 +729,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
       dropOffTripStopId: stopC!.id,
       status: "PENDING",
       issuedAt: now,
-      expiresAt: new Date(stopA!.plannedDeparture.getTime() + productPolicy.bookingOpenLeadMs),
+      expiresAt: new Date(stopA!.plannedDeparture.getTime() + productPolicy.walkInStaleAfterMs),
     },
   });
   await prisma.tripLocationSample.create({
@@ -783,11 +784,13 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
     where: { id: demoTrips[12]!.id },
     include: { tripStops: { orderBy: { position: "asc" } } },
   });
-  const gpsStartedAt = new Date(now.getTime() - 5 * 60 * 1_000);
+  const gpsBoardingAt = new Date(gpsTrip.departureTime.getTime() - 2 * 60_000);
+  const gpsStartedAt = gpsTrip.departureTime;
   await prisma.tripStop.update({
     where: { id: gpsTrip.tripStops[0]!.id },
     data: {
-      actualArrival: gpsStartedAt,
+      actualArrival: gpsBoardingAt,
+      boardingStartedAt: gpsBoardingAt,
       actualDeparture: gpsStartedAt,
       passedAt: gpsStartedAt,
     },

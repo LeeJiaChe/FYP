@@ -27,6 +27,7 @@ import { useCurrentUser } from "@/features/identity/ui";
 import { operationalProgressLabel } from "@/features/trips/public";
 import { TripsTab, useTrips } from "@/features/trips/ui";
 import type { CurrentUser } from "@/shared/ui/current-user";
+import { useOperationalClock } from "@/shared/ui/useOperationalClock";
 import { formatMytTime } from "@/shared/time/operational-time";
 import QRScannerModal from "./QRScannerModal";
 
@@ -56,7 +57,7 @@ interface DriverManifest {
     expectedDelayReason: string | null;
     standingCapacity: number;
   };
-  currentStop: { id: string; position: number; name: string } | null;
+  currentStop: { id: string; position: number; name: string; earliestDeparture: string | null } | null;
   stops: Array<{
     id: string;
     position: number;
@@ -99,7 +100,9 @@ interface DriverOperation {
     | "BOARDING_WINDOW_OPEN"
     | "WAITING_FOR_BOARDING_WINDOW"
     | "NO_ASSIGNED_TRIPS"
-    | "MULTIPLE_ACTIVE_TRIPS";
+    | "MULTIPLE_ACTIVE_TRIPS"
+    | "SERVICE_UNCONFIRMED"
+    | "BUS_UNAVAILABLE";
   serverNow: string;
   activationAt: string | null;
   currentTrip: OperationTrip | null;
@@ -126,6 +129,9 @@ export default function DriverPortal({
 }) {
   const { user, loading: userLoading } = useCurrentUser(initialUser);
   const { trips, loadingTrips, fetchTrips } = useTrips(undefined, user?.id);
+  const [walkInStudentId, setWalkInStudentId] = useState("");
+  const [walkInDropOff, setWalkInDropOff] = useState("");
+  const [cardConfirmed, setCardConfirmed] = useState(false);
   const [operation, setOperation] = useState<DriverOperation | null>(null);
   const [operationLoading, setOperationLoading] = useState(true);
   const activeTripId = operation?.currentTrip?.id ?? null;
@@ -237,6 +243,22 @@ export default function DriverPortal({
       toast.error(error instanceof Error ? error.message : "Operation failed");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function admitCardWalkIn(event: React.FormEvent) {
+    event.preventDefault();
+    if (!activeTripId || !cardConfirmed) return;
+    try {
+      await mutate(`/api/trips/${activeTripId}/manual-checkin`, {
+        kind: "WALK_IN_CARD", studentId: walkInStudentId, dropOffTripStopId: walkInDropOff, identityCardConfirmed: true,
+      });
+      setWalkInStudentId("");
+      setWalkInDropOff("");
+      setCardConfirmed(false);
+      toast.success("Standing passenger boarded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Walk-in admission failed");
     }
   }
 
@@ -385,6 +407,10 @@ export default function DriverPortal({
     return "No passengers currently on board";
   }
 
+  const nowMs = useOperationalClock(1_000);
+  const earliestDeparture = manifest?.currentStop?.earliestDeparture;
+  const waitingToDepart = Boolean(earliestDeparture && nowMs < new Date(earliestDeparture).getTime());
+
   function primaryAction() {
     if (!manifest || terminal) return null;
     if (manifest.trip.status === "NOT_STARTED")
@@ -431,6 +457,7 @@ export default function DriverPortal({
       return (
         <button
           type="button"
+          disabled={waitingToDepart}
           onClick={() => setPendingProgress("DEPART_CURRENT_STOP")}
           className="driver-primary-action"
         >
@@ -483,6 +510,8 @@ export default function DriverPortal({
                     : ""}
                   {formattedDepartureTime} departure
                 </small>
+                {operation?.reason === "SERVICE_UNCONFIRMED" && <p role="alert">Service is unconfirmed. Contact Admin.</p>}
+                {operation?.reason === "BUS_UNAVAILABLE" && <p role="alert">Assigned bus is unavailable or still in service. Contact Admin.</p>}
                 {isOverdueNotStarted ? (
                   <p className="text-amber-400 font-semibold mt-1 text-xs">
                     Scheduled departure passed — action required
@@ -659,6 +688,7 @@ export default function DriverPortal({
                     <span className="driver-action-label">
                       {terminal ? "Current state" : "Next operation"}
                     </span>
+                    {waitingToDepart && earliestDeparture && <p>Earliest departure {formatMytTime(earliestDeparture)} MYT.</p>}
                     {primaryAction() || (
                       <p>
                         This Trip is complete. No operational action is
@@ -673,6 +703,7 @@ export default function DriverPortal({
                           <button
                             type="button"
                             className="btn-secondary"
+                            disabled={waitingToDepart}
                             onClick={() =>
                               setPendingProgress("DEPART_CURRENT_STOP")
                             }
@@ -915,6 +946,15 @@ export default function DriverPortal({
             )}
           </div>
         </form>
+        {dialog === "walkin" && manifest?.currentStop && <form className="driver-dialog-form" onSubmit={admitCardWalkIn}>
+          <label>Registered Student ID<input className="input-field" required value={walkInStudentId} onChange={(event) => setWalkInStudentId(event.target.value)} /></label>
+          <label>Drop-off stop<select className="input-field" required value={walkInDropOff} onChange={(event) => setWalkInDropOff(event.target.value)}>
+            <option value="">Choose a stop</option>
+            {manifest.stops.filter((stop) => stop.position > (manifest.currentStop?.position ?? Infinity)).map((stop) => <option key={stop.id} value={stop.id}>{stop.name}</option>)}
+          </select></label>
+          <label><input type="checkbox" checked={cardConfirmed} onChange={(event) => setCardConfirmed(event.target.checked)} /> I checked the physical student card</label>
+          <button className="btn-primary" type="submit" disabled={!cardConfirmed}>Admit standing passenger</button>
+        </form>}
       </Modal>
       <ConfirmModal
         isOpen={pendingProgress !== null}

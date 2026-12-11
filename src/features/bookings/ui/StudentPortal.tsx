@@ -8,7 +8,7 @@ import Navbar from "@/components/Navbar";
 import Modal from "@/components/Modal";
 import MotionSurface from "@/components/MotionSurface";
 import ConfirmModal from "@/components/ConfirmModal";
-import SeatGrid, { SeatItem } from "@/components/SeatGrid";
+import type { SeatItem } from "@/components/SeatGrid";
 import { DynamicQRModal, type DynamicPassDescriptor } from "@/features/boarding/ui";
 import { PenaltyAppealModal, PenaltiesTab } from "@/features/penalties/ui";
 import StudentHome from "@/components/student/StudentHome";
@@ -57,7 +57,6 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
   const [tripSeats, setTripSeats] = useState<SeatItem[]>([]);
   const availabilityRequest = useRef(0);
   const [selectedEligibility, setSelectedEligibility] = useState<any>(null);
-  const [selectedSeatId, setSelectedSeatId] = useState<string | null>(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
@@ -77,6 +76,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
   // Penalties state
   const [penalties, setPenalties] = useState<any[]>([]);
+  const [credit, setCredit] = useState<{ score: number; nextRecoveryAt: string | null; history: { id: string; reason: string; points: number; balance: number; occurredAt: string }[] } | null>(null);
   const [appealPenalty, setAppealPenalty] = useState<any>(null);
 
   useLayoutEffect(() => {
@@ -110,6 +110,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
   const subscribedTripIds = new Set<string>([
     ...myBookings.filter((booking) => booking.status === "CONFIRMED").map((booking) => booking.trip.id),
+    ...myWalkIns.filter((intent) => intent.status === "PENDING" || (intent.status === "REJECTED_FULL" && !intent.outcomeReason)).map((intent) => intent.trip.id),
     ...myWaitlist.filter((entry) => entry.status === "WAITING").map((entry) => entry.trip.id),
   ]);
   if (selectedTrip) subscribedTripIds.add(selectedTrip.id);
@@ -123,6 +124,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
       void fetchTrips();
     }
     void fetchBookings();
+    void fetchWalkIns();
     if (selectedTrip?.id === tripId && selectedJourney) {
       void openSeatBookingModal(
         tripId,
@@ -219,6 +221,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
       if (res.ok) {
         const data = await res.json();
         setPenalties(data.penalties || []);
+        setCredit({ score: data.userCreditScore, nextRecoveryAt: data.nextRecoveryAt, history: data.creditHistory ?? [] });
       }
     } catch (err: any) { toast.error(err.message || "An error occurred"); }
   }
@@ -235,7 +238,6 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
     }
     if (!refresh) {
       setBookingError(null);
-      setSelectedSeatId(null);
     }
     const request = ++availabilityRequest.current;
     try {
@@ -255,13 +257,6 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
         }
         const seats = data.availability.seatMap as SeatItem[];
         const eligibility = data.availability.bookingEligibility;
-        if (refresh) {
-          setSelectedSeatId((id) =>
-            eligibility.canReserve && seats.some((seat) => seat.id === id && seat.status === "AVAILABLE")
-              ? id
-              : null,
-          );
-        }
         setSelectedEligibility(eligibility);
         setTripSeats(seats);
       } else {
@@ -283,7 +278,6 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
           tripId: selectedTrip.id,
           boardingTripStopId: selectedJourney?.boardingTripStopId,
           dropOffTripStopId: selectedJourney?.dropOffTripStopId,
-          tripSeatId: selectedSeatId || undefined,
         }),
       });
 
@@ -298,7 +292,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
         routeName: selectedTrip.routeName,
         departureTime: selectedTrip.departureTime,
         journey: selectedJourney,
-        seatNumber: tripSeats.find((seat) => seat.id === selectedSeatId)?.seatNumber,
+        seatNumber: data.booking.seatNumber,
       });
       setSelectedTrip(null);
       setSelectedEligibility(null);
@@ -411,7 +405,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
   ).length + myWaitlist.filter((entry) => entry.status === "WAITING").length;
   const availableSeatCount = tripSeats.filter((seat) => seat.status === "AVAILABLE").length;
   const isRestricted =
-    (user?.creditScore ?? productPolicy.initialCredit) <
+    (credit?.score ?? user?.creditScore ?? productPolicy.initialCredit) <
     productPolicy.bookingRestrictionBelowCredit;
   const studentNavigation = [
     { id: "home" as const, label: "Home", mobileLabel: "Home", icon: Home },
@@ -513,6 +507,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
           <PenaltiesTab
             user={user}
             penalties={penalties}
+            credit={credit}
             onOpenAppealModal={setAppealPenalty}
           />
         )}
@@ -535,9 +530,9 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
         />
       ))}
 
-      {/* SEAT SELECTION MODAL */}
+      {/* Reservation confirmation */}
       {selectedTrip && (
-        <Modal isOpen onClose={() => setSelectedTrip(null)} title="Choose your seat" maxWidth="2xl">
+        <Modal isOpen onClose={() => setSelectedTrip(null)} title="Review your journey" maxWidth="2xl">
           <div className="seat-selection-flow">
             <div className="seat-journey-context">
               <p className="eyebrow">{selectedTrip.routeName}</p>
@@ -559,13 +554,6 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
               </div>
             )}
 
-            <SeatGrid
-              seats={tripSeats}
-              selectedSeatId={selectedSeatId}
-              onSelectSeat={(seatId) => setSelectedSeatId(seatId)}
-              mode="student"
-              interactive={selectedEligibility?.canReserve === true}
-            />
             {(selectedEligibility?.canReserve || selectedEligibility?.reason === "FULL") && (
               <p role="status" className="mt-4 text-xs">
                 {availableSeatCount} of {tripSeats.length} seats available
@@ -581,9 +569,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
               <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                 {!selectedEligibility?.canReserve
                   ? eligibilityMessage(selectedEligibility?.reason, selectedEligibility?.opensAt)
-                  : selectedSeatId
-                    ? "Seat selected. Your seat is guaranteed after booking confirmation."
-                    : availableSeatCount > 0 ? "Please select an available seat" : null}
+                  : "A numbered seat will be assigned for your entire journey."}
               </span>
 
               <div className="flex flex-wrap gap-2">
@@ -597,11 +583,11 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
                 {availableSeatCount > 0 ? (
                   <button
-                    disabled={!selectedEligibility?.canReserve || !selectedSeatId || bookingLoading}
+                    disabled={!selectedEligibility?.canReserve || bookingLoading}
                     onClick={handleConfirmBooking}
                     className="btn-primary text-xs"
                   >
-                    {bookingLoading ? "Confirming…" : "Confirm Reserved Seat"}
+                    {bookingLoading ? "Confirming…" : "Confirm Reservation"}
                   </button>
                 ) : (
                   <button

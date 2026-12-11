@@ -1,3 +1,6 @@
+import { originServiceState } from "@/shared/domain/origin-service";
+import { productPolicy } from "@/shared/config/policies";
+
 export type DriverOperationTripStatus =
   | "NOT_STARTED"
   | "BOARDING"
@@ -10,6 +13,8 @@ export interface DriverOperationCandidate {
   readonly driverId: string | null;
   readonly status: DriverOperationTripStatus;
   readonly departureTime: Date;
+  readonly serviceConfirmedFor?: Date | null;
+  readonly blockedByBus?: boolean;
 }
 
 export type DriverOperationReason =
@@ -17,7 +22,9 @@ export type DriverOperationReason =
   | "BOARDING_WINDOW_OPEN"
   | "WAITING_FOR_BOARDING_WINDOW"
   | "NO_ASSIGNED_TRIPS"
-  | "MULTIPLE_ACTIVE_TRIPS";
+  | "MULTIPLE_ACTIVE_TRIPS"
+  | "SERVICE_UNCONFIRMED"
+  | "BUS_UNAVAILABLE";
 
 export interface ResolvedDriverOperation<T extends DriverOperationCandidate> {
   readonly state:
@@ -85,6 +92,20 @@ export function resolveDriverOperation<T extends DriverOperationCandidate>(input
   );
   if (readyIndex >= 0) {
     const currentTrip = notStarted[readyIndex]!;
+    const serviceState = originServiceState({
+      ...currentTrip,
+      serviceConfirmedFor: currentTrip.serviceConfirmedFor ?? null,
+    }, input.now, productPolicy);
+    if (serviceState === "SERVICE_UNCONFIRMED" || currentTrip.blockedByBus) {
+      return {
+        state: "UPCOMING",
+        reason: serviceState === "SERVICE_UNCONFIRMED" ? "SERVICE_UNCONFIRMED" : "BUS_UNAVAILABLE",
+        currentTrip: null,
+        nextTrip: currentTrip,
+        activationAt: null,
+        conflictTripIds: [],
+      };
+    }
     return {
       state: "CURRENT_OPERATION",
       reason: "BOARDING_WINDOW_OPEN",

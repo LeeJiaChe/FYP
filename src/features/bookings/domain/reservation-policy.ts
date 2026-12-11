@@ -1,3 +1,4 @@
+import { mytCalendarOpening } from "@/shared/time/operational-time";
 import type { ProductPolicy } from "@/shared/config/policies";
 
 export class ReservationPolicyError extends Error {
@@ -14,7 +15,8 @@ export type StudentBookingEligibilityReason =
   | "TRIP_CANCELLED"
   | "TRIP_COMPLETED"
   | "CREDIT_RESTRICTED"
-  | "FULL";
+  | "FULL"
+  | "SERVICE_UNCONFIRMED";
 
 export interface StudentBookingEligibility {
   readonly canReserve: boolean;
@@ -31,6 +33,7 @@ export interface ReservationEligibility {
   readonly boardingActualDeparture: Date | null;
   readonly boardingPassedAt: Date | null;
   readonly studentCredit: number;
+  readonly serviceRequestsSuspended?: boolean;
   readonly now: Date;
 }
 
@@ -42,9 +45,7 @@ export function resolveStudentBookingEligibility(
     readonly canCreateWalkInIntent?: boolean;
   } = {},
 ): StudentBookingEligibility {
-  const opensAt = new Date(
-    input.boardingPlannedDeparture.getTime() - policy.bookingOpenLeadMs,
-  ).toISOString();
+  const opensAt = mytCalendarOpening(input.boardingPlannedDeparture, policy.bookingOpenCalendarDays).toISOString();
   const unavailable = (
     reason: Exclude<StudentBookingEligibilityReason, "AVAILABLE" | "FULL">,
   ): StudentBookingEligibility => ({
@@ -57,6 +58,7 @@ export function resolveStudentBookingEligibility(
 
   if (input.tripStatus === "CANCELLED") return unavailable("TRIP_CANCELLED");
   if (input.tripStatus === "ARRIVED") return unavailable("TRIP_COMPLETED");
+  if (input.serviceRequestsSuspended) return unavailable("SERVICE_UNCONFIRMED");
   if (input.studentCredit < policy.bookingRestrictionBelowCredit) {
     return unavailable("CREDIT_RESTRICTED");
   }
@@ -112,6 +114,7 @@ export interface WaitlistPromotionEligibility {
   readonly boardingActualDeparture: Date | null;
   readonly boardingPassedAt: Date | null;
   readonly studentCredit: number;
+  readonly serviceRequestsSuspended?: boolean;
 }
 
 export function canPromoteWaitlistEntry(
@@ -119,6 +122,7 @@ export function canPromoteWaitlistEntry(
   policy: ProductPolicy,
 ): boolean {
   return (
+    !input.serviceRequestsSuspended &&
     input.studentCredit >= policy.bookingRestrictionBelowCredit &&
     input.tripStatus !== "ARRIVED" &&
     input.tripStatus !== "CANCELLED" &&

@@ -15,7 +15,7 @@ export default function RegisterPage() {
           </Link>
           <h1 className="text-2xl font-extrabold tracking-tight">Student registration</h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Use your TAR UMT Google account to continue.
+            Use your institutional Google account to continue.
           </p>
         </div>
         <div className="auth-panel">

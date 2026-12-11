@@ -9,6 +9,7 @@ export interface PasswordLoginUser {
   readonly studentId: string | null;
   readonly creditScore: number;
   readonly sessionVersion: number;
+  readonly disabledAt?: Date | null;
   readonly passwordHash: string | null;
   readonly emailVerifiedAt: Date | null;
   readonly studentIdentityAssurance: StudentIdentityAssurance | null;
@@ -22,7 +23,7 @@ export class PasswordLoginError extends Error {
   constructor(readonly code: "INVALID_CREDENTIALS" | "USE_GOOGLE") {
     super(
       code === "USE_GOOGLE"
-        ? "Students must continue with their TAR UMT Google account."
+        ? "Students must continue with their institutional Google account."
         : "Invalid credentials",
     );
     this.name = "PasswordLoginError";
@@ -45,7 +46,7 @@ export async function authenticateWithPassword(input: {
     (user.studentIdentityAssurance !== "LEGACY_PROTOTYPE" && user.studentIdentityAssurance !== "EMAIL_VERIFIED")
   );
   const fixturePasswordRejected = !input.demoStudentPasswordLoginEnabled && isKnownFixturePassword(input.password);
-  const eligibleHash = studentRequiresGoogle || fixturePasswordRejected ? null : user?.passwordHash;
+  const eligibleHash = studentRequiresGoogle || fixturePasswordRejected || user?.disabledAt ? null : user?.passwordHash;
   const verified = await input.verifyPassword(input.password, eligibleHash ?? DUMMY_PASSWORD_HASH);
 
   if (studentRequiresGoogle) throw new PasswordLoginError("USE_GOOGLE");

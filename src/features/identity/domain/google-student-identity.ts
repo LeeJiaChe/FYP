@@ -1,4 +1,4 @@
-import { studentEmailSchema } from "@/shared/validation/student-identity";
+import { institutionalEmailSchema } from "@/shared/validation/student-identity";
 
 export interface GoogleIdTokenClaims {
   readonly sub?: string;
@@ -52,6 +52,7 @@ export function validateGoogleStudentClaims(input: {
   claims: GoogleIdTokenClaims;
   clientId: string;
   hostedDomain: string;
+  emailDomain?: string;
   now: Date;
 }): VerifiedGoogleStudentIdentity {
   const { claims } = input;
@@ -71,7 +72,7 @@ export function validateGoogleStudentClaims(input: {
     throw new GoogleIdentityClaimsError("EMAIL_UNVERIFIED");
   }
 
-  const studentEmail = studentEmailSchema.safeParse(claims.email);
+  const studentEmail = institutionalEmailSchema(input.emailDomain).safeParse(claims.email);
   if (!studentEmail.success) {
     throw new GoogleIdentityClaimsError("EMAIL_DOMAIN_NOT_ALLOWED");
   }

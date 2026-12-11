@@ -19,6 +19,7 @@ import { positionRouteStops } from "../domain/route-topology";
 import { cancelTripInTransaction } from "@/features/trips/server";
 
 export type FleetPersistenceFailureCode =
+  | "BUS_DISPOSITION_REQUIRED"
   | "NOT_FOUND"
   | "DUPLICATE"
   | "DUPLICATE_ACTIVE_ROUTE"
@@ -85,6 +86,13 @@ export async function updateBusRecord(
       throw new FleetPersistenceError("INVALID_STATUS_TRANSITION");
     }
 
+    const affected = unavailableBusCancelsFutureTrips(current.status, nextStatus)
+      ? await transaction.trip.findMany({ where: { busId: current.id, status: "NOT_STARTED" }, orderBy: { id: "asc" }, select: { id: true } })
+      : [];
+    const expected = [...new Set(input.confirmedTripIds)].sort();
+    if (affected.length !== expected.length || affected.some(({ id }, index) => id !== expected[index])) {
+      throw new FleetPersistenceError("BUS_DISPOSITION_REQUIRED");
+    }
     const updated = await transaction.bus.update({
       where: { id: current.id },
       data: {
@@ -96,33 +104,13 @@ export async function updateBusRecord(
       include: busInclude,
     });
 
-    if (unavailableBusCancelsFutureTrips(current.status, nextStatus)) {
-      const affected = await transaction.trip.findMany({
-        where: { busId: current.id, status: "NOT_STARTED" },
-        orderBy: { departureTime: "asc" },
-        select: { id: true },
+    const reason = `Bus ${updated.plateNumber} placed in ${nextStatus}`;
+    for (const trip of affected) {
+      await cancelTripInTransaction(transaction, {
+        tripId: trip.id, actorId, reason, now, allowedStatuses: ["NOT_STARTED"],
       });
-      const reason = `Bus ${updated.plateNumber} placed in ${nextStatus}`;
-      for (const trip of affected) {
-        await cancelTripInTransaction(transaction, {
-          tripId: trip.id,
-          actorId,
-          reason,
-          now,
-          allowedStatuses: ["NOT_STARTED"],
-        });
-      }
     }
-    return updated;
-  });
-}
-
-export async function retireBusRecord(actorId: string, id: string, now: Date) {
-  await updateBusRecord(actorId, { id, status: "RETIRED" }, now);
-  return prisma.bus.update({
-    where: { id },
-    data: { deletedAt: now },
-    include: busInclude,
+    return { bus: updated, cancelledTripIds: affected.map(({ id }) => id) };
   });
 }
 

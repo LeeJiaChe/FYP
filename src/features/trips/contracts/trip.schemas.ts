@@ -46,10 +46,12 @@ export const cancelTripSchema = z.object({
 export const updateScheduledTripSchema = z
   .object({
     departureTime: parseableDatetime.optional(),
+    busId: z.uuid().optional(),
+    reason: z.string().trim().min(3).max(240).optional(),
     driverId: z.string().uuid().nullable().optional(),
   })
   .refine(
-    (input) => input.departureTime !== undefined || input.driverId !== undefined,
+    (input) => input.departureTime !== undefined || input.driverId !== undefined || input.busId !== undefined,
     "At least one schedulable field is required",
   );
 

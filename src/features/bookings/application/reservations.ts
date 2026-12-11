@@ -55,9 +55,11 @@ function mapPersistenceFailure(error: BookingPersistenceError): never {
       throw conflict("Reservations have closed because boarding has started at this stop");
     case "SEAT_UNAVAILABLE":
     case "ALLOCATION_CONFLICT":
-      throw conflict("Selected seat is no longer available for the complete journey");
+      throw conflict("No requested seat is available for the complete journey");
     case "ACTIVE_BOOKING_EXISTS":
       throw conflict("Student already has an active reserved Booking for this Trip");
+    case "PLANNED_OVERLAP":
+      throw conflict("This journey overlaps another confirmed planned journey");
     case "WAITLIST_EXISTS":
       throw conflict("Student is already waiting for this Trip journey");
     case "SEATS_AVAILABLE":
@@ -109,16 +111,17 @@ export async function findJourneyAvailability(
       {
         tripStatus: result.tripStatus,
         boardingPlannedDeparture: result.boardingTripStop.plannedDeparture,
-        boardingActualArrival: result.boardingTripStop.actualArrival,
+        boardingActualArrival: result.boardingStartedAt,
         boardingActualDeparture: result.boardingTripStop.actualDeparture,
         boardingPassedAt: result.boardingTripStop.passedAt,
         studentCredit: result.studentCredit,
+        serviceRequestsSuspended: result.serviceRequestsSuspended,
         now: clock.now(),
       },
       policy,
       {
         hasAvailableSeat: seats.length > 0,
-        canCreateWalkInIntent: isWalkInIssuanceEligible(
+        canCreateWalkInIntent: !result.serviceRequestsSuspended && result.standingCapacity > 0 && isWalkInIssuanceEligible(
           clock.now(),
           result.tripStatus,
           result.boardingTripStop,
@@ -210,6 +213,9 @@ export async function listMyReservations(actor: BookingActor) {
       dropOffTripStopId: booking.dropOffTripStopId,
       dropOffStopName: booking.dropOffTripStop.stopName,
       checkedInAt: booking.checkedInAt,
+      outcomeReason: booking.outcomeReason,
+      boardingStartedAt: booking.boardingTripStop.boardingStartedAt ?? (booking.trip.status === "NOT_STARTED" ? null : booking.boardingTripStop.actualArrival),
+      actualBoardingStopDeparture: booking.boardingTripStop.actualDeparture ?? booking.boardingTripStop.passedAt,
       checkInMethod: booking.checkInMethod,
       actualAlightedAt: booking.actualAlightedAt,
       alightingMethod: booking.alightingMethod,
@@ -230,6 +236,8 @@ export async function listMyReservations(actor: BookingActor) {
       id: entry.id,
       status: entry.status,
       queuedAt: entry.queuedAt,
+      outcomeReason: entry.outcomeReason,
+      promotedAt: entry.promotedAt,
       queuePosition: entry.queuePosition,
       boardingTripStopId: entry.boardingTripStopId,
       boardingStopName: entry.boardingTripStop.stopName,

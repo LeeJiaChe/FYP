@@ -1,11 +1,17 @@
 import approvedDefaults from "./product-policy.defaults.json";
 
 export interface ProductPolicy {
-  readonly bookingOpenLeadMs: number;
+  readonly bookingOpenCalendarDays: number;
   readonly boardingOpenLeadMs: number;
-  readonly normalBoardingCloseGraceMs: number;
+  readonly minimumBoardingDwellMs: number;
+  readonly originConfirmationGraceMs: number;
+  readonly walkInStaleAfterMs: number;
+  readonly latePromotionExemptionMs: number;
   readonly qrTokenLifetimeSeconds: number;
   readonly initialCredit: number;
+  readonly creditRecoveryIntervalMs: number;
+  readonly creditRecoveryPoints: number;
+  readonly appealWindowMs: number;
   readonly noShowPenaltyPoints: number;
   readonly bookingRestrictionBelowCredit: number;
   readonly gpsSimulatorIntervalMs: number;
@@ -32,6 +38,9 @@ export function createProductPolicy(
     }
   }
 
+  if (policy.creditRecoveryIntervalMs === 0 || policy.creditRecoveryPoints === 0) {
+    throw new RangeError("Credit recovery requires a positive interval and points");
+  }
   if (policy.qrTokenLifetimeSeconds === 0) {
     throw new RangeError("qrTokenLifetimeSeconds must be greater than zero");
   }

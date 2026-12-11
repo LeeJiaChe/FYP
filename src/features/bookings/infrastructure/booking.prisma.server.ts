@@ -21,6 +21,9 @@ import {
   ReservationPolicyError,
 } from "../domain/reservation-policy";
 import type { ProductPolicy } from "@/shared/config/policies";
+import { lockPassengerRecords, lockTripPassengerRecords, findPassengerEntitlementConflict } from "@/shared/db/passenger-entitlement.server";
+import { originServiceState, originRequestsSuspended } from "@/shared/domain/origin-service";
+import { reconcileCredit } from "@/shared/db/student-credit.server";
 import { prisma } from "@/shared/db/prisma.server";
 import { formatMytTime } from "@/shared/time/operational-time";
 
@@ -35,6 +38,7 @@ export type BookingPersistenceFailureCode =
   | "SEAT_NOT_ON_TRIP"
   | "SEAT_UNAVAILABLE"
   | "ACTIVE_BOOKING_EXISTS"
+  | "PLANNED_OVERLAP"
   | "WAITLIST_EXISTS"
   | "SEATS_AVAILABLE"
   | "BOOKING_NOT_FOUND"
@@ -74,6 +78,7 @@ async function loadJourney(
         id: true,
         role: true,
         creditScore: true,
+        disabledAt: true,
       },
     }),
     transaction.trip.findUnique({
@@ -85,7 +90,7 @@ async function loadJourney(
       },
     }),
   ]);
-  if (student?.role !== "STUDENT") {
+  if (student?.role !== "STUDENT" || student.disabledAt) {
     throw new BookingPersistenceError("STUDENT_NOT_FOUND");
   }
   if (!trip) throw new BookingPersistenceError("TRIP_NOT_FOUND");
@@ -102,20 +107,24 @@ async function loadJourney(
 
   try {
     const segments = deriveJourneySegments(boarding, dropOff, trip.tripSegments);
-    if (!enforceEligibility) return { student, trip, boarding, dropOff, segments };
+    const serviceRequestsSuspended = originRequestsSuspended(originServiceState(trip, now, policy));
+    const boardingStartedAt = boarding.boardingStartedAt ?? (trip.status === "NOT_STARTED" ? null : boarding.actualArrival);
+    const result = { student, trip, boarding, dropOff, segments, boardingStartedAt, serviceRequestsSuspended };
+    if (!enforceEligibility) return result;
     assertReservationEligibility(
       {
         tripStatus: trip.status,
         boardingPlannedDeparture: boarding.plannedDeparture,
-        boardingActualArrival: boarding.actualArrival,
+        boardingActualArrival: boardingStartedAt,
         boardingActualDeparture: boarding.actualDeparture,
         boardingPassedAt: boarding.passedAt,
         studentCredit: student.creditScore,
+        serviceRequestsSuspended,
         now,
       },
       policy,
     );
-    return { student, trip, boarding, dropOff, segments };
+    return result;
   } catch (error) {
     if (error instanceof JourneyValidationError) {
       throw new BookingPersistenceError("INVALID_JOURNEY");
@@ -206,6 +215,7 @@ export async function findJourneyAvailabilityRecord(
   now: Date,
   policy: ProductPolicy,
 ) {
+  await prisma.$transaction((transaction) => reconcileCredit(transaction, studentId, now, policy));
   return prisma.$transaction(async (transaction) => {
     const journey = await loadJourney(
       transaction,
@@ -232,6 +242,9 @@ export async function findJourneyAvailabilityRecord(
       tripId: selection.tripId,
       tripStatus: journey.trip.status,
       studentCredit: journey.student.creditScore,
+      serviceRequestsSuspended: journey.serviceRequestsSuspended,
+      boardingStartedAt: journey.boardingStartedAt,
+      standingCapacity: journey.trip.standingCapacity,
       boardingTripStop: journey.boarding,
       dropOffTripStop: journey.dropOff,
       seatMap: seatMap.map(({ id, seatNumber, reservedSeatSegments }) => ({
@@ -252,6 +265,8 @@ export async function createReservedBookingRecord(
   try {
     return await prisma.$transaction(async (transaction) => {
       await lockTrip(transaction, input.tripId);
+      await lockPassengerRecords(transaction, [studentId]);
+      await reconcileCredit(transaction, studentId, now, policy);
       const journey = await loadJourney(
         transaction,
         studentId,
@@ -259,40 +274,34 @@ export async function createReservedBookingRecord(
         now,
         policy,
       );
-      const existing = await transaction.booking.findFirst({
-        where: { studentId, tripId: input.tripId, status: "CONFIRMED" },
-        select: { id: true },
+      const conflict = await findPassengerEntitlementConflict(transaction, studentId, {
+        tripId: input.tripId, start: journey.boarding.plannedDeparture, end: journey.dropOff.plannedArrival,
       });
-      if (existing) throw new BookingPersistenceError("ACTIVE_BOOKING_EXISTS");
+      if (conflict === "SAME_TRIP") throw new BookingPersistenceError("ACTIVE_BOOKING_EXISTS");
+      if (conflict === "PLANNED_OVERLAP") throw new BookingPersistenceError("PLANNED_OVERLAP");
 
-      const selectedSeat = await transaction.tripSeat.findFirst({
-        where: { id: input.tripSeatId, tripId: input.tripId },
-        select: { id: true },
-      });
-      if (!selectedSeat) throw new BookingPersistenceError("SEAT_NOT_ON_TRIP");
-      const freeSeats = await availableTripSeats(
-        transaction,
-        input.tripId,
-        journey.segments.map((segment) => segment.id),
-      );
-      if (!freeSeats.some((seat) => seat.id === input.tripSeatId)) {
+      const freeSeats = await availableTripSeats(transaction, input.tripId, journey.segments.map(({ id }) => id));
+      const selectedSeat = input.tripSeatId
+        ? freeSeats.find(({ id }) => id === input.tripSeatId)
+        : freeSeats[0];
+      if (!selectedSeat) {
+        if (input.tripSeatId && !await transaction.tripSeat.findFirst({ where: { id: input.tripSeatId, tripId: input.tripId }, select: { id: true } })) {
+          throw new BookingPersistenceError("SEAT_NOT_ON_TRIP");
+        }
         throw new BookingPersistenceError("SEAT_UNAVAILABLE");
       }
 
       const booking = await createConfirmedBooking(transaction, {
         studentId,
         tripId: input.tripId,
-        tripSeatId: input.tripSeatId,
+        tripSeatId: selectedSeat.id,
         boardingTripStopId: input.boardingTripStopId,
         dropOffTripStopId: input.dropOffTripStopId,
         tripSegmentIds: journey.segments.map((segment) => segment.id),
         routeName: journey.trip.route.name,
         boardingDeparture: journey.boarding.plannedDeparture,
       });
-      await transaction.waitlistEntry.updateMany({
-        where: { studentId, tripId: input.tripId, status: "WAITING" },
-        data: { status: "CANCELLED" },
-      });
+      await closeUnusedRequests(transaction, input.tripId, studentId);
       return booking;
     });
   } catch (error) {
@@ -312,6 +321,8 @@ export async function joinWaitlistRecord(
   try {
     return await prisma.$transaction(async (transaction) => {
       await lockTrip(transaction, input.tripId);
+      await lockPassengerRecords(transaction, [studentId]);
+      await reconcileCredit(transaction, studentId, now, policy);
       const journey = await loadJourney(
         transaction,
         studentId,
@@ -319,17 +330,15 @@ export async function joinWaitlistRecord(
         now,
         policy,
       );
-      const booking = await transaction.booking.findFirst({
-        where: { studentId, tripId: input.tripId, status: "CONFIRMED" },
-        select: { id: true },
+      const conflict = await findPassengerEntitlementConflict(transaction, studentId, {
+        tripId: input.tripId, start: journey.boarding.plannedDeparture, end: journey.dropOff.plannedArrival,
       });
-      if (booking) throw new BookingPersistenceError("ACTIVE_BOOKING_EXISTS");
+      if (conflict === "SAME_TRIP") throw new BookingPersistenceError("ACTIVE_BOOKING_EXISTS");
+      if (conflict === "PLANNED_OVERLAP") throw new BookingPersistenceError("PLANNED_OVERLAP");
       const existing = await transaction.waitlistEntry.findFirst({
         where: {
           studentId,
           tripId: input.tripId,
-          boardingTripStopId: input.boardingTripStopId,
-          dropOffTripStopId: input.dropOffTripStopId,
           status: "WAITING",
         },
         select: { id: true },
@@ -361,12 +370,24 @@ export async function joinWaitlistRecord(
   }
 }
 
+async function closeUnusedRequests(transaction: Transaction, tripId: string, studentId: string) {
+  await transaction.waitlistEntry.updateMany({
+    where: { tripId, studentId, status: "WAITING" },
+    data: { status: "CANCELLED", outcomeReason: "ENTITLEMENT_CONFIRMED" },
+  });
+  await transaction.walkInIntent.updateMany({
+    where: { tripId, studentId, status: { in: ["PENDING", "REJECTED_FULL"] }, outcomeReason: null },
+    data: { status: "CANCELLED", outcomeReason: "RESERVATION_CONFIRMED" },
+  });
+}
+
 export async function promoteCompatibleWaitlistInTransaction(
   transaction: Transaction,
   tripId: string,
   now: Date,
   policy: ProductPolicy,
 ) {
+  await lockTripPassengerRecords(transaction, tripId);
   const entries = await transaction.waitlistEntry.findMany({
     where: { tripId, status: "WAITING" },
     orderBy: [{ queuedAt: "asc" }, { id: "asc" }],
@@ -375,10 +396,11 @@ export async function promoteCompatibleWaitlistInTransaction(
 
   for (const entry of entries) {
     try {
+      await reconcileCredit(transaction, entry.studentId, now, policy);
       const [student, trip] = await Promise.all([
         transaction.user.findUnique({
           where: { id: entry.studentId },
-          select: { id: true, role: true, creditScore: true },
+          select: { id: true, role: true, creditScore: true, disabledAt: true },
         }),
         transaction.trip.findUnique({
           where: { id: tripId },
@@ -389,7 +411,7 @@ export async function promoteCompatibleWaitlistInTransaction(
           },
         }),
       ]);
-      if (student?.role !== "STUDENT" || !trip) continue;
+      if (student?.role !== "STUDENT" || student.disabledAt || !trip) continue;
       const boarding = trip.tripStops.find(
         (stop) => stop.id === entry.boardingTripStopId,
       );
@@ -402,10 +424,11 @@ export async function promoteCompatibleWaitlistInTransaction(
         !canPromoteWaitlistEntry(
           {
             tripStatus: trip.status,
-            boardingActualArrival: boarding.actualArrival,
+            boardingActualArrival: boarding.boardingStartedAt ?? (trip.status === "NOT_STARTED" ? null : boarding.actualArrival),
             boardingActualDeparture: boarding.actualDeparture,
             boardingPassedAt: boarding.passedAt,
             studentCredit: student.creditScore,
+            serviceRequestsSuspended: originRequestsSuspended(originServiceState(trip, now, policy)),
           },
           policy,
         )
@@ -418,11 +441,9 @@ export async function promoteCompatibleWaitlistInTransaction(
         trip.tripSegments,
       );
       const journey = { trip, boarding, dropOff, segments };
-      const existingBooking = await transaction.booking.findFirst({
-        where: { studentId: entry.studentId, tripId, status: "CONFIRMED" },
-        select: { id: true },
-      });
-      if (existingBooking) continue;
+      if (await findPassengerEntitlementConflict(transaction, entry.studentId, {
+        tripId, start: boarding.plannedDeparture, end: dropOff.plannedArrival,
+      })) continue;
       const [seat] = await availableTripSeats(
         transaction,
         tripId,
@@ -443,8 +464,9 @@ export async function promoteCompatibleWaitlistInTransaction(
       });
       await transaction.waitlistEntry.update({
         where: { id: entry.id },
-        data: { status: "PROMOTED", promotedBookingId: booking.id },
+        data: { status: "PROMOTED", promotedBookingId: booking.id, promotedAt: now },
       });
+      await closeUnusedRequests(transaction, tripId, entry.studentId);
       await transaction.notification.create({
         data: {
           userId: entry.studentId,
@@ -479,9 +501,10 @@ export async function cancelReservedBookingRecord(
     });
     if (!initial) throw new BookingPersistenceError("BOOKING_NOT_FOUND");
     await lockTrip(transaction, initial.tripId);
+    await lockTripPassengerRecords(transaction, initial.tripId);
     const booking = await transaction.booking.findUnique({
       where: { id: bookingId },
-      include: { boardingTripStop: true },
+      include: { boardingTripStop: true, trip: { select: { status: true } } },
     });
     if (!booking || booking.studentId !== studentId) {
       throw new BookingPersistenceError("BOOKING_NOT_FOUND");
@@ -492,7 +515,7 @@ export async function cancelReservedBookingRecord(
     if (!canCancelReservedBooking({
       bookingStatus: booking.status,
       checkedInAt: booking.checkedInAt,
-      boardingActualArrival: booking.boardingTripStop.actualArrival,
+      boardingActualArrival: booking.boardingTripStop.boardingStartedAt ?? (booking.trip.status === "NOT_STARTED" ? null : booking.boardingTripStop.actualArrival),
       boardingActualDeparture: booking.boardingTripStop.actualDeparture,
       boardingPassedAt: booking.boardingTripStop.passedAt,
     })) {
@@ -502,7 +525,7 @@ export async function cancelReservedBookingRecord(
     await transaction.reservedSeatSegment.deleteMany({ where: { bookingId } });
     await transaction.booking.update({
       where: { id: bookingId },
-      data: { status: "CANCELLED" },
+      data: { status: "CANCELLED", outcomeReason: "PASSENGER_CANCELLED" },
     });
     await transaction.notification.create({
       data: {
@@ -535,7 +558,7 @@ export async function cancelWaitlistEntryRecord(
     await lockTrip(transaction, entry.tripId);
     const updated = await transaction.waitlistEntry.updateMany({
       where: { id: entryId, studentId, status: "WAITING" },
-      data: { status: "CANCELLED" },
+      data: { status: "CANCELLED", outcomeReason: "PASSENGER_CANCELLED" },
     });
     if (updated.count !== 1) throw new BookingPersistenceError("BOOKING_NOT_FOUND");
     return entry.tripId;

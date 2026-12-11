@@ -1,8 +1,10 @@
+import { toMytServiceDateKey } from "@/shared/time/operational-time";
 import type { ProductPolicy } from "@/shared/config/policies";
 
 export interface BoardingStopProgress {
   readonly plannedDeparture: Date;
   readonly actualArrival: Date | null;
+  readonly boardingStartedAt?: Date | null;
   readonly actualDeparture: Date | null;
   readonly passedAt: Date | null;
 }
@@ -30,7 +32,6 @@ export function evaluateBoardingEligibility(
   now: Date,
   tripStatus: BoardableTripStatus,
   stop: BoardingStopProgress,
-  policy: ProductPolicy,
 ): BoardingEligibility {
   if (tripStatus !== "BOARDING" && tripStatus !== "DEPARTED") {
     return { allowed: false, reason: "TRIP_NOT_BOARDING" };
@@ -38,23 +39,21 @@ export function evaluateBoardingEligibility(
   if (stop.actualDeparture || stop.passedAt) {
     return { allowed: false, reason: "STOP_LEFT" };
   }
-  if (!stop.actualArrival) {
+  const boardingStart = stop.boardingStartedAt ?? stop.actualArrival;
+  if (!boardingStart || now < boardingStart) {
     return { allowed: false, reason: "STOP_NOT_CURRENT" };
   }
 
-  const opensAt = stop.plannedDeparture.getTime() - policy.boardingOpenLeadMs;
-  if (now.getTime() < opensAt) {
-    return { allowed: false, reason: "TOO_EARLY" };
-  }
-  const normallyClosesAt =
-    stop.plannedDeparture.getTime() + policy.normalBoardingCloseGraceMs;
-  if (now.getTime() <= normallyClosesAt) {
-    return { allowed: true, delayedWindow: false };
-  }
+  return { allowed: true, delayedWindow: now > stop.plannedDeparture };
+}
 
-  // An arrived-but-not-departed TripStop is the durable evidence that the bus
-  // is still boarding. This deliberately extends the scheduled close window.
-  return { allowed: true, delayedWindow: true };
+export function earliestNormalDeparture(stop: BoardingStopProgress, policy: ProductPolicy) {
+  const boardingStart = stop.boardingStartedAt ?? stop.actualArrival;
+  if (!boardingStart) return null;
+  return new Date(Math.max(
+    stop.plannedDeparture.getTime(),
+    boardingStart.getTime() + policy.minimumBoardingDwellMs,
+  ));
 }
 
 export function isWalkInIssuanceEligible(
@@ -65,16 +64,9 @@ export function isWalkInIssuanceEligible(
 ): boolean {
   if (stop.actualDeparture || stop.passedAt) return false;
   if (tripStatus === "ARRIVED" || tripStatus === "CANCELLED") return false;
-  const opensAt = stop.plannedDeparture.getTime() - policy.bookingOpenLeadMs;
-  if (now.getTime() < opensAt) return false;
-  const normalClose =
-    stop.plannedDeparture.getTime() + policy.normalBoardingCloseGraceMs;
-  if (now.getTime() <= normalClose) return true;
-
-  // Durable stop presence extends issuance during a real operational delay.
-  // A stale, unprogressed Trip is not treated as an upcoming service.
-  return (
-    (tripStatus === "BOARDING" || tripStatus === "DEPARTED") &&
-    stop.actualArrival !== null
-  );
+  const active = tripStatus === "BOARDING" || tripStatus === "DEPARTED";
+  if (active && stop.actualArrival) return true;
+  if (now.getTime() >= stop.plannedDeparture.getTime() + policy.walkInStaleAfterMs) return false;
+  if (active && now >= stop.plannedDeparture) return true;
+  return toMytServiceDateKey(now) === toMytServiceDateKey(stop.plannedDeparture);
 }

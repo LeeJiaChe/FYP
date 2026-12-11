@@ -61,6 +61,7 @@ export const createBusSchema = z.object({
 
 export const updateBusSchema = createBusSchema.partial().extend({
   id: uuidSchema,
+  confirmedTripIds: z.array(uuidSchema).optional(),
 });
 
 export type CreateStopInput = z.infer<typeof createStopSchema>;

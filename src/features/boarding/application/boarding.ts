@@ -1,3 +1,4 @@
+import { earliestNormalDeparture } from "../domain/boarding-policy";
 import type {
   AlightingInput,
   AlightingPassInput,
@@ -52,6 +53,10 @@ function translatePersistence(error: BoardingPersistenceError): never {
       throw conflict("Passenger boarding stop is not currently boardable");
     case "ALIGHTING_NOT_ALLOWED":
       throw conflict("Passenger is not at the planned drop-off stop");
+    case "DUTY_UNAVAILABLE":
+      throw conflict("The assigned duty is unavailable. Check staffing, active service and origin confirmation.");
+    case "EARLY_DEPARTURE":
+      throw conflict("Wait until the scheduled departure and two minutes after boarding starts.");
     case "ILLEGAL_TRIP_TRANSITION":
       throw conflict("Trip progress transition is not legal from its current state");
   }
@@ -141,7 +146,7 @@ export async function boardManually(
     admitWalkInRecord(
       actor,
       tripId,
-      input.walkInIntentId,
+      input.kind === "WALK_IN_CARD" ? input : input.walkInIntentId,
       "MANUAL",
       clock.now(),
       policy,
@@ -305,6 +310,7 @@ export async function getDriverManifest(
           name: currentStop.stopName,
           plannedDeparture: currentStop.plannedDeparture,
           actualArrival: currentStop.actualArrival,
+          earliestDeparture: currentStop.position === trip.tripStops.length - 1 ? null : earliestNormalDeparture(currentStop, productPolicy),
         }
       : null,
     stops: trip.tripStops.map((stop) => ({

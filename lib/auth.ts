@@ -96,6 +96,7 @@ export async function getUserFromToken(): Promise<JWTPayload | null> {
     where: { id: payload.userId },
     select: {
       sessionVersion: true,
+      disabledAt: true,
       role: true,
       passwordHash: true,
       emailVerifiedAt: true,
@@ -104,7 +105,7 @@ export async function getUserFromToken(): Promise<JWTPayload | null> {
   });
 
   if (
-    !user ||
+    !user || user.disabledAt ||
     user.sessionVersion !== payload.sessionVersion ||
     user.role !== payload.role ||
     (user.role !== "STUDENT" && !user.passwordHash) ||
@@ -138,7 +139,7 @@ export async function getCurrentUser() {
     where: { id: payload.userId },
   });
 
-  if (!user) return null;
+  if (!user || user.disabledAt) return null;
   if (user.sessionVersion !== payload.sessionVersion) return null;
   if (user.role !== payload.role) return null;
   if (user.role !== "STUDENT" && !user.passwordHash) return null;

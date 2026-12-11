@@ -77,7 +77,7 @@ export function SecurityTab() {
         icon={<Shield className="w-5 h-5 text-white" />}
       >
         <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 p-4">
-          <p className="text-sm font-semibold">TAR UMT Google Workspace</p>
+          <p className="text-sm font-semibold">Institutional Google Workspace</p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
             Students do not use a separate shuttle password. Manage sign-in
             security through your institutional Google account.

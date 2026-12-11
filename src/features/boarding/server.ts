@@ -7,6 +7,8 @@ import {
   progressTrip as progressTripUseCase,
 } from "./application/boarding";
 import { notifyRealtime } from "@/lib/realtime-client";
+import { productPolicy } from "@/shared/config/policies";
+import { reconcilePassengerRequestsRecord } from "./infrastructure/boarding.prisma.server";
 import { issueSignedPass } from "./infrastructure/pass-token.server";
 
 export {
@@ -67,4 +69,10 @@ export async function progressTrip(
     reason: "TRIP_PROGRESS_CHANGED",
   });
   return result;
+}
+
+export async function reconcilePassengerRequests() {
+  const trips = await reconcilePassengerRequestsRecord(new Date(), productPolicy);
+  for (const tripId of trips) await publishTrip({ tripId }, "PASSENGER_REQUESTS_RECONCILED");
+  return trips.length;
 }

@@ -44,8 +44,9 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   return handleRoute(request, async () => {
-    const id = uuidSchema.parse(new URL(request.url).searchParams.get("id"));
-    await retireBus(await actor(), id);
+    const query = new URL(request.url).searchParams;
+    const id = uuidSchema.parse(query.get("id"));
+    await retireBus(await actor(), id, undefined, query.getAll("tripId").map((value) => uuidSchema.parse(value)));
     return { body: { success: true } };
   });
 }

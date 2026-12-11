@@ -3105,7 +3105,7 @@ button.context-item:hover .context-action-cue {
 
 @media (max-width: 767px) {
   html:has(.student-shell) { overflow: hidden; }
-  body:has(> .student-shell) { overflow-x: clip; }
+  body:has(.student-shell) { max-inline-size: 100%; overflow-x: clip; }
   .student-shell {
     height: 100dvh;
     min-height: 100dvh;

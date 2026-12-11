@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { studentIdSchema } from "@/shared/validation/student-identity";
 import { uuidSchema } from "@/shared/types/uuid";
 
 export const tripIdSchema = uuidSchema;
@@ -10,6 +11,7 @@ export const passTokenSchema = z.object({
 export const manualBoardingSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("RESERVED"), bookingId: uuidSchema }),
   z.object({ kind: z.literal("WALK_IN"), walkInIntentId: uuidSchema }),
+  z.object({ kind: z.literal("WALK_IN_CARD"), studentId: studentIdSchema, dropOffTripStopId: uuidSchema, identityCardConfirmed: z.literal(true) }),
 ]);
 
 export const alightingSchema = z.union([
@@ -27,7 +29,8 @@ export const alightingPassSchema = z.object({
 });
 
 export const tripProgressSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("START_BOARDING") }),
+  z.object({ action: z.literal("START_BOARDING"), reason: z.string().trim().min(3).max(300).optional() }),
+  z.object({ action: z.literal("CONFIRM_SERVICE"), serviceTime: z.iso.datetime(), reason: z.string().trim().min(3).max(300) }),
   z.object({ action: z.literal("ARRIVE_NEXT_STOP") }),
   z.object({ action: z.literal("DEPART_CURRENT_STOP") }),
   z.object({

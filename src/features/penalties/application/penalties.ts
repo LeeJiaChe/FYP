@@ -3,6 +3,7 @@ import type {
   SubmitPenaltyAppealInput,
 } from "../contracts/penalty.types";
 import {
+  correctNoShowPenaltyRecord,
   listAdminAppealRecords,
   listStudentPenaltyRecords,
   PenaltyPersistenceError,
@@ -102,10 +103,12 @@ export async function listMyPenalties(
 ) {
   requireStudent(actor);
   const records = await translate(() =>
-    listStudentPenaltyRecords(actor.userId),
+    listStudentPenaltyRecords(actor.userId, systemClock.now(), policy),
   );
   return {
     userCreditScore: records.student.creditScore,
+    nextRecoveryAt: records.nextRecoveryAt,
+    creditHistory: records.ledger,
     isBookingRestricted: isBookingRestricted(
       records.student.creditScore,
       policy,
@@ -150,10 +153,12 @@ export async function submitPenaltyAppeal(
   actor: PenaltyActor,
   penaltyId: string,
   input: SubmitPenaltyAppealInput,
+  clock: Clock = systemClock,
+  policy: ProductPolicy = productPolicy,
 ) {
   requireStudent(actor);
   const appeal = await translate(() =>
-    submitAppealRecord(actor.userId, penaltyId, input.reason),
+    submitAppealRecord(actor.userId, penaltyId, input.reason, clock.now(), policy),
   );
   return { id: appeal.id, penaltyId, status: appeal.status };
 }
@@ -203,4 +208,9 @@ export async function resolvePenaltyAppeal(
       policy,
     ),
   );
+}
+
+export async function correctNoShowPenalty(actor: PenaltyActor, penaltyId: string, reason: string, clock: Clock = systemClock, policy: ProductPolicy = productPolicy) {
+  requireAdmin(actor);
+  return translate(() => correctNoShowPenaltyRecord(actor.userId, penaltyId, reason, clock.now(), policy));
 }

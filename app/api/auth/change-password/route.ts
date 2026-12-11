@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     !(await isFixtureDemoAuthEnabled())
   ) {
     return NextResponse.json(
-      { error: "Students manage sign-in through their TAR UMT Google account." },
+      { error: "Students manage sign-in through their institutional Google account." },
       { status: 403 },
     );
   }

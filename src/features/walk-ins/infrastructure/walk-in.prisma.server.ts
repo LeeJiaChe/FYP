@@ -1,11 +1,11 @@
 import "server-only";
 
-import type { Prisma } from "@prisma/client";
-
 import type { CreateWalkInIntentInput } from "../contracts/walk-in.schemas";
 import { isWalkInIssuanceEligible } from "@/features/boarding/public";
 import { deriveJourneySegments } from "@/shared/domain/journey-segments";
 import type { ProductPolicy } from "@/shared/config/policies";
+import { originRequestsSuspended, originServiceState } from "@/shared/domain/origin-service";
+import { findPassengerEntitlementConflict, lockPassengerRecords } from "@/shared/db/passenger-entitlement.server";
 import { prisma } from "@/shared/db/prisma.server";
 
 export type WalkInPersistenceFailure =
@@ -24,16 +24,6 @@ export class WalkInPersistenceError extends Error {
   }
 }
 
-async function expireStaleIntent(
-  transaction: Prisma.TransactionClient,
-  intentId: string,
-): Promise<void> {
-  await transaction.walkInIntent.updateMany({
-    where: { id: intentId, status: "PENDING" },
-    data: { status: "EXPIRED" },
-  });
-}
-
 export async function createWalkInIntentRecord(
   studentId: string,
   input: CreateWalkInIntentInput,
@@ -44,8 +34,9 @@ export async function createWalkInIntentRecord(
     await transaction.$queryRaw`
       SELECT "id" FROM "Trip" WHERE "id" = ${input.tripId} FOR UPDATE
     `;
+    await lockPassengerRecords(transaction, [studentId]);
     const student = await transaction.user.findFirst({
-      where: { id: studentId, role: "STUDENT" },
+      where: { id: studentId, role: "STUDENT", disabledAt: null },
       select: { id: true },
     });
     if (!student) throw new WalkInPersistenceError("STUDENT_NOT_FOUND");
@@ -75,6 +66,7 @@ export async function createWalkInIntentRecord(
       throw new WalkInPersistenceError("INVALID_JOURNEY");
     }
     if (
+      trip.standingCapacity === 0 || originRequestsSuspended(originServiceState(trip, now, policy)) ||
       !isWalkInIssuanceEligible(
         now,
         trip.status,
@@ -85,25 +77,28 @@ export async function createWalkInIntentRecord(
       throw new WalkInPersistenceError("NOT_ELIGIBLE");
     }
 
-    const confirmed = await transaction.booking.findFirst({
-      where: { studentId, tripId: trip.id, status: "CONFIRMED" },
-      select: { id: true },
+    const conflict = await findPassengerEntitlementConflict(transaction, studentId, {
+      tripId: trip.id, start: boarding.plannedDeparture, end: dropOff.plannedArrival,
     });
-    if (confirmed) {
-      throw new WalkInPersistenceError("RESERVED_BOOKING_EXISTS");
-    }
+    if (conflict) throw new WalkInPersistenceError("RESERVED_BOOKING_EXISTS");
 
-    const existing = await transaction.walkInIntent.findFirst({
-      where: {
-        studentId,
-        tripId: trip.id,
-        boardingTripStopId: boarding.id,
-        dropOffTripStopId: dropOff.id,
-        status: "PENDING",
-      },
+    const openIntents = await transaction.walkInIntent.findMany({
+      where: { studentId, tripId: trip.id, status: { in: ["PENDING", "REJECTED_FULL"] }, outcomeReason: null },
+      orderBy: [{ issuedAt: "asc" }, { id: "asc" }],
     });
-    if (existing && existing.expiresAt > now) return existing;
-    if (existing) await expireStaleIntent(transaction, existing.id);
+    const existing = openIntents.find((intent) =>
+      intent.boardingTripStopId === boarding.id && intent.dropOffTripStopId === dropOff.id);
+    await transaction.walkInIntent.updateMany({
+      where: { id: { in: openIntents.filter(({ id }) => id !== existing?.id).map(({ id }) => id) } },
+      data: { status: "CANCELLED", outcomeReason: "JOURNEY_REPLACED" },
+    });
+    if (existing) return existing;
+    await transaction.waitlistEntry.updateMany({
+      where: { studentId, tripId: trip.id, status: "WAITING", NOT: {
+        boardingTripStopId: boarding.id, dropOffTripStopId: dropOff.id,
+      } },
+      data: { status: "CANCELLED", outcomeReason: "JOURNEY_REPLACED" },
+    });
 
     return transaction.walkInIntent.create({
       data: {
@@ -116,7 +111,7 @@ export async function createWalkInIntentRecord(
         // Stop progress closes admission earlier. This bounded record expiry
         // tolerates operational delay without pretending the pass guarantees it.
         expiresAt: new Date(
-          boarding.plannedDeparture.getTime() + policy.bookingOpenLeadMs,
+          boarding.plannedDeparture.getTime() + policy.walkInStaleAfterMs,
         ),
       },
     });
@@ -140,8 +135,8 @@ export async function loadOwnedActiveIntentRecord(
     throw new WalkInPersistenceError("INTENT_NOT_FOUND");
   }
   if (
-    intent.status !== "PENDING" ||
-    intent.expiresAt <= now ||
+    !["PENDING", "REJECTED_FULL"].includes(intent.status) || intent.outcomeReason !== null ||
+    (intent.expiresAt <= now && !(intent.boardingTripStop.actualArrival && ["BOARDING", "DEPARTED"].includes(intent.trip.status))) ||
     intent.trip.status === "ARRIVED" ||
     intent.trip.status === "CANCELLED" ||
     intent.boardingTripStop.actualDeparture ||

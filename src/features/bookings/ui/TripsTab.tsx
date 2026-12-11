@@ -25,6 +25,7 @@ function readableDate(value: string) {
 
 export function eligibilityMessage(reason?: string, opensAt?: string) {
   if (reason === "BOOKING_NOT_OPEN") return opensAt ? `Booking opens ${formatMytDate(opensAt)} at ${formatMytTime(opensAt)} MYT.` : "Booking has not opened yet.";
+  if (reason === "SERVICE_UNCONFIRMED") return "Service is awaiting operational confirmation.";
   if (reason === "BOOKING_CLOSED") return "Booking closed when boarding began at this stop.";
   if (reason === "TRIP_CANCELLED") return "This Trip was cancelled.";
   if (reason === "TRIP_COMPLETED") return "This Trip has completed.";
@@ -194,13 +195,13 @@ export default function TripsTab({
               {departures.map((trip) => {
                 const boardingTime = new Date(trip.boardingStop?.plannedDeparture ?? trip.departureTime);
                 const eligibility = trip.boardingStop?.bookingEligibility;
-                const canCheckSeats = eligibility?.canReserve === true && !isBookingRestricted;
+                const canCheckSeats = Boolean((eligibility?.canReserve && !isBookingRestricted) || eligibility?.canJoinWaitlist || eligibility?.canCreateWalkInIntent);
                 return (
                   <article key={trip.id} className="departure-row">
                     <div className="departure-time-block"><span>Departure</span><time className="departure-time" dateTime={boardingTime.toISOString()}>{formatMytTime(boardingTime)}</time></div>
                     <div className="departure-route"><strong>{trip.routeName}</strong><span>{fromStop} → {toStop}</span></div>
                     <div className="departure-meta"><span className="badge badge-blue">{trip.status.replaceAll("_", " ")}</span><span>Bus {trip.busPlateNumber}</span>{trip.expectedDelayMinutes ? <span className="badge badge-amber">Expected +{trip.expectedDelayMinutes} min</span> : null}<small>{eligibilityMessage(eligibility?.reason, eligibility?.opensAt)}</small></div>
-                    <button type="button" disabled={!canCheckSeats} aria-describedby={`eligibility-${trip.id}`} onClick={() => onOpenSeatModal(trip.id, trip.boardingStop.id, trip.dropOffStop.id)} className="btn-secondary departure-seat-action"><Ticket aria-hidden className="size-4" /> {canCheckSeats ? "Check seats" : "Unavailable"}</button>
+                    <button type="button" disabled={!canCheckSeats} aria-describedby={`eligibility-${trip.id}`} onClick={() => onOpenSeatModal(trip.id, trip.boardingStop.id, trip.dropOffStop.id)} className="btn-secondary departure-seat-action"><Ticket aria-hidden className="size-4" /> {canCheckSeats ? "Review journey" : "Unavailable"}</button>
                     <span id={`eligibility-${trip.id}`} className="sr-only">{eligibilityMessage(eligibility?.reason, eligibility?.opensAt)}</span>
                   </article>
                 );

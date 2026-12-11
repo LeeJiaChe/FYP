@@ -16,7 +16,7 @@ export default async function HomePage() {
           <span>
             <Bus aria-hidden />
           </span>
-          <strong>TAR UMT Shuttle</strong>
+          <strong>Campus Shuttle</strong>
         </Link>
         <nav aria-label="Account">
           <Link href="/login" className="btn-ghost">

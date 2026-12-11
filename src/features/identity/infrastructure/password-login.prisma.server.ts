@@ -15,6 +15,7 @@ export const passwordLoginStore: PasswordLoginStore = {
         studentId: true,
         creditScore: true,
         sessionVersion: true,
+        disabledAt: true,
         passwordHash: true,
         emailVerifiedAt: true,
         studentIdentityAssurance: true,

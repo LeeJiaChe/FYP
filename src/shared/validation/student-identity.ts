@@ -2,15 +2,12 @@ import { z } from "zod";
 
 export const STUDENT_EMAIL_DOMAIN = "student.tarc.edu.my";
 
-export const studentEmailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .email("Invalid email address")
-  .refine(
-    (email) => email.endsWith(`@${STUDENT_EMAIL_DOMAIN}`),
-    `Student email must use @${STUDENT_EMAIL_DOMAIN}`,
-  );
+export function institutionalEmailSchema(domain = STUDENT_EMAIL_DOMAIN) {
+  return z.string().trim().toLowerCase().email("Invalid email address")
+    .refine((email) => email.endsWith(`@${domain}`), `Student email must use @${domain}`);
+}
+
+export const studentEmailSchema = institutionalEmailSchema();
 
 export const studentIdSchema = z
   .string()

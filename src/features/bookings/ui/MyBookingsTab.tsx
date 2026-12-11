@@ -67,6 +67,7 @@ export default function MyBookingsTab(props: Props) {
           <span className={`journey-status ${stateClass}`}>Reserved · {booking.status.replaceAll("_", " ")}</span>
           <h3>{booking.boardingStopName} → {booking.dropOffStopName}</h3>
           <p>{booking.trip.routeName} · Seat {booking.seatNumber}</p>
+          {booking.outcomeReason && <small>{booking.outcomeReason.replaceAll("_", " ").toLowerCase()}</small>}
           {booking.checkedInAt && <small>Boarded via {booking.checkInMethod}</small>}
           {booking.actualAlightedAt && <small>Alighted via {booking.alightingMethod}</small>}
           {focal && shouldShowStudentJourneyEta(booking, now) && <div className="my-2"><StudentBookingEtaCard bookingId={booking.id} /></div>}
@@ -75,7 +76,7 @@ export default function MyBookingsTab(props: Props) {
           {booking.status === "CONFIRMED" && !booking.checkedInAt && <button onClick={() => props.onOpenQR(booking)} className="btn-primary"><QrCode aria-hidden className="size-4" /> Reserved Pass</button>}
           {booking.status === "CONFIRMED" && booking.checkedInAt && !booking.actualAlightedAt && <button onClick={() => props.onOpenAlightingQR("RESERVED", booking)} className="btn-primary"><DoorOpen aria-hidden className="size-4" /> Exit Pass</button>}
           <button onClick={() => props.onTrackTrip(booking.trip)} className="btn-ghost"><Navigation aria-hidden className="size-3.5" /> Track</button>
-          {booking.status === "CONFIRMED" && !booking.checkedInAt && <button onClick={() => props.onCancelBooking(booking.id)} className="btn-ghost danger">Cancel</button>}
+          {booking.status === "CONFIRMED" && !booking.checkedInAt && !booking.boardingStartedAt && !booking.actualBoardingStopDeparture && <button onClick={() => props.onCancelBooking(booking.id)} className="btn-ghost danger">Cancel</button>}
         </div>
       </article>
     );
@@ -95,13 +96,14 @@ export default function MyBookingsTab(props: Props) {
             <section>
               <h2>Waitlist / Walk-in <span>{waitlistEntries.length + walkInIntents.length}</span></h2>
               <div>
-                {walkInIntents.map((intent) => <article key={intent.id} className="journey-row alternative is-waitlist"><div className="journey-main"><span className="journey-status is-waitlist">Walk-in · {intent.status.replaceAll("_", " ")}</span><h3>{intent.boardingStopName} → {intent.dropOffStopName}</h3><p>{intent.trip.routeName}</p><small className="warning-copy">Boarding not guaranteed. Standing capacity is checked when the Driver verifies the pass.</small></div><div className="journey-actions">{intent.status === "PENDING" && <button onClick={() => props.onOpenWalkInQR(intent)} className="btn-primary"><QrCode aria-hidden className="size-4" /> Walk-in Pass</button>}{intent.journey?.status === "BOARDED" && !intent.journey.actualAlightedAt && <button onClick={() => props.onOpenAlightingQR("WALK_IN", { ...intent, id: intent.journey.id })} className="btn-primary"><DoorOpen aria-hidden className="size-4" /> Exit Pass</button>}</div></article>)}
+                {walkInIntents.map((intent) => <article key={intent.id} className="journey-row alternative is-waitlist"><div className="journey-main"><span className="journey-status is-waitlist">Walk-in · {(intent.journey?.status ?? intent.status).replaceAll("_", " ")}</span><h3>{intent.boardingStopName} → {intent.dropOffStopName}</h3><p>{intent.trip.routeName}</p>{intent.outcomeReason && <small>{intent.outcomeReason.replaceAll("_", " ").toLowerCase()}</small>}<small className="warning-copy">Boarding not guaranteed. Standing capacity is checked when the Driver verifies the pass.</small></div><div className="journey-actions">{(intent.status === "PENDING" || (intent.status === "REJECTED_FULL" && !intent.outcomeReason)) && <button onClick={() => props.onOpenWalkInQR(intent)} className="btn-primary"><QrCode aria-hidden className="size-4" /> {intent.status === "REJECTED_FULL" ? "Retry Walk-in Pass" : "Walk-in Pass"}</button>}{intent.journey?.status === "BOARDED" && !intent.journey.actualAlightedAt && <button onClick={() => props.onOpenAlightingQR("WALK_IN", { ...intent, id: intent.journey.id })} className="btn-primary"><DoorOpen aria-hidden className="size-4" /> Exit Pass</button>}</div></article>)}
                 {waitlistEntries.map((entry) => (
                   <article key={entry.id} className="journey-row alternative is-waitlist">
                     <div className="journey-main">
                       <span className="journey-status is-waitlist">Waitlist · {entry.status.replaceAll("_", " ")}</span>
                       <h3>{entry.boardingStopName} → {entry.dropOffStopName}</h3>
                       <p>{entry.trip.routeName} · queued {formatMytDateTime(entry.queuedAt)} MYT</p>
+                      {entry.outcomeReason && <small>{entry.outcomeReason.replaceAll("_", " ").toLowerCase()}</small>}
                       {entry.status === "WAITING" && (
                         <>
                           <p role="status">Queue position: #{entry.queuePosition} for this trip</p>

@@ -142,7 +142,7 @@ export function GoogleStudentButton() {
       )}
       {busy && (
         <p className="text-center text-xs text-[var(--text-secondary)]" aria-live="polite">
-          Verifying your TAR UMT Google account…
+          Verifying your institutional Google account…
         </p>
       )}
       {error && (

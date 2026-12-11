@@ -12,6 +12,7 @@ import type {
   UpdateScheduledTripInput,
 } from "../contracts/trip.schemas";
 import { canEditSchedule, isSameServiceDate } from "../domain/scheduling-policy";
+import { lockScheduleKey } from "@/shared/db/schedule-lock.server";
 import { prisma } from "@/shared/db/prisma.server";
 import { mytServiceDayBounds } from "@/shared/time/operational-time";
 
@@ -27,6 +28,7 @@ export type TripPersistenceFailureCode =
   | "INVENTORY_COUNT_MISMATCH"
   | "TRIP_NOT_FOUND"
   | "TRIP_NOT_CANCELLABLE"
+  | "REPLACEMENT_NOT_COMPATIBLE"
   | "TRIP_NOT_EDITABLE"
   | "ACTOR_FORBIDDEN";
 
@@ -35,15 +37,6 @@ export class TripPersistenceError extends Error {
     super(code);
     this.name = "TripPersistenceError";
   }
-}
-
-async function lockScheduleKey(
-  transaction: Prisma.TransactionClient,
-  key: string,
-): Promise<void> {
-  await transaction.$executeRaw`
-    SELECT pg_advisory_xact_lock(hashtext(${key}))
-  `;
 }
 
 async function lockCreationResources(
@@ -81,15 +74,16 @@ export async function cancelTripInTransaction(
     include: {
       bookings: {
         where: { status: "CONFIRMED" },
-        select: { studentId: true },
+        select: { id: true, studentId: true, checkedInAt: true },
       },
+      walkInJourneys: { where: { status: "BOARDED" }, select: { id: true, studentId: true } },
       waitlistEntries: {
         where: { status: "WAITING" },
         select: { studentId: true },
       },
       walkInIntents: {
-        where: { status: "PENDING" },
-        select: { studentId: true },
+        where: { status: { in: ["PENDING", "REJECTED_FULL"] }, outcomeReason: null },
+        select: { id: true, studentId: true },
       },
     },
   });
@@ -112,24 +106,38 @@ export async function cancelTripInTransaction(
 
   const reason = input.reason.trim();
   if (!reason) throw new TripPersistenceError("TRIP_NOT_CANCELLABLE");
+  const interrupted = trip.bookings.some(({ checkedInAt }) => checkedInAt !== null) ||
+    trip.walkInJourneys.length > 0 || Boolean(await transaction.booking.findFirst({ where: { tripId: trip.id, status: "COMPLETED" }, select: { id: true } })) ||
+    Boolean(await transaction.walkInJourney.findFirst({ where: { tripId: trip.id, status: "COMPLETED" }, select: { id: true } }));
+  const outcomeReason = interrupted ? "SERVICE_INTERRUPTED" : "SERVICE_CANCELLED";
   const studentIds = [
     ...trip.bookings.map((record) => record.studentId),
     ...trip.waitlistEntries.map((record) => record.studentId),
     ...trip.walkInIntents.map((record) => record.studentId),
+    ...trip.walkInJourneys.map((record) => record.studentId),
   ].filter((value, index, values) => values.indexOf(value) === index);
 
-  await transaction.reservedSeatSegment.deleteMany({ where: { tripId: trip.id } });
+  await transaction.reservedSeatSegment.deleteMany({ where: { bookingId: { in: trip.bookings.map(({ id }) => id) } } });
   await transaction.booking.updateMany({
-    where: { tripId: trip.id, status: "CONFIRMED" },
-    data: { status: "CANCELLED" },
+    where: { tripId: trip.id, status: "CONFIRMED", checkedInAt: null },
+    data: { status: "CANCELLED", outcomeReason },
+  });
+  await transaction.booking.updateMany({
+    where: { tripId: trip.id, status: "CONFIRMED", checkedInAt: { not: null } },
+    data: { status: "INTERRUPTED", outcomeReason },
+  });
+  await transaction.standingSegmentClaim.deleteMany({ where: { walkInJourneyId: { in: trip.walkInJourneys.map(({ id }) => id) } } });
+  await transaction.walkInJourney.updateMany({
+    where: { tripId: trip.id, status: "BOARDED" },
+    data: { status: "INTERRUPTED", outcomeReason },
   });
   await transaction.waitlistEntry.updateMany({
     where: { tripId: trip.id, status: "WAITING" },
-    data: { status: "CANCELLED" },
+    data: { status: "CANCELLED", outcomeReason },
   });
   await transaction.walkInIntent.updateMany({
-    where: { tripId: trip.id, status: "PENDING" },
-    data: { status: "CANCELLED" },
+    where: { id: { in: trip.walkInIntents.map(({ id }) => id) } },
+    data: { status: "CANCELLED", outcomeReason },
   });
   await transaction.tripStatusHistory.create({
     data: {
@@ -143,14 +151,14 @@ export async function cancelTripInTransaction(
   });
   const updated = await transaction.trip.update({
     where: { id: trip.id },
-    data: { status: "CANCELLED", delayReason: reason },
+    data: { status: "CANCELLED", delayReason: reason, interruptedAt: interrupted ? input.now : null },
   });
   if (studentIds.length > 0) {
     await transaction.notification.createMany({
       data: studentIds.map((userId) => ({
         userId,
         type: "CANCELLED" as const,
-        message: `Trip cancelled: ${reason}`,
+        message: `${interrupted ? "Service interrupted" : "Trip cancelled"}: ${reason}`,
         contextPath: "/student?view=journeys",
         deduplicationKey: `trip-cancelled:${trip.id}:${userId}`,
       })),
@@ -194,16 +202,19 @@ export async function updateScheduledTripRecord(
   tripId: string,
   input: UpdateScheduledTripInput,
   now: Date,
+  actorId?: string,
 ) {
   return prisma.$transaction(async (transaction) => {
-    // Bus and block membership are immutable through schedule edits. Use them
-    // only to locate the advisory locks before reading live eligibility.
+    // Acquire both Bus locks in the same order as bulk scheduling.
     const resources = await transaction.trip.findUnique({
       where: { id: tripId },
       select: { busId: true, blockId: true },
     });
     if (!resources) throw new TripPersistenceError("TRIP_NOT_FOUND");
-    await lockScheduleKey(transaction, `bus:${resources.busId}`);
+    const busId = input.busId ?? resources.busId;
+    for (const id of [...new Set([resources.busId, busId])].sort()) {
+      await lockScheduleKey(transaction, `bus:${id}`);
+    }
     if (resources.blockId) await lockScheduleKey(transaction, `block:${resources.blockId}`);
     const currentAssignment = await transaction.trip.findUnique({
       where: { id: tripId },
@@ -231,15 +242,23 @@ export async function updateScheduledTripRecord(
       },
     });
     if (!trip) throw new TripPersistenceError("TRIP_NOT_FOUND");
-    if (!canEditSchedule(trip.status, trip._count)) {
+    const assignmentChanged = trip.driverId !== driverId || trip.busId !== busId;
+    const isReplacement = trip.busId !== busId;
+    const hasHistory = !canEditSchedule(trip.status, trip._count);
+    if (trip.busId !== resources.busId || trip.status !== "NOT_STARTED" || trip.tripStops.some(({ boardingStartedAt }) => boardingStartedAt)) {
       throw new TripPersistenceError("TRIP_NOT_EDITABLE");
     }
-
-    const departureTime = input.departureTime
-      ? new Date(input.departureTime)
-      : trip.departureTime;
-    if (departureTime <= now) throw new TripPersistenceError("TRIP_NOT_EDITABLE");
-
+    if ((hasHistory && input.departureTime) || ((hasHistory || isReplacement) && assignmentChanged && (!actorId || !input.reason))) {
+      throw new TripPersistenceError("TRIP_NOT_EDITABLE");
+    }
+    const departureTime = input.departureTime ? new Date(input.departureTime) : trip.departureTime;
+    if (input.departureTime && departureTime <= now) throw new TripPersistenceError("TRIP_NOT_EDITABLE");
+    if (isReplacement) {
+      const bus = await transaction.bus.findUnique({ where: { id: busId } });
+      if (bus?.status !== "ACTIVE" || bus.deletedAt || bus.seatedCapacity < trip.seatedCapacity || bus.standingCapacity < trip.standingCapacity) {
+        throw new TripPersistenceError("REPLACEMENT_NOT_COMPATIBLE");
+      }
+    }
     if (
       input.departureTime &&
       trip.blockId &&
@@ -264,7 +283,7 @@ export async function updateScheduledTripRecord(
       departureTime: { lt: estimatedArrivalTime },
       estimatedArrivalTime: { gt: departureTime },
     };
-    if (await transaction.trip.findFirst({ where: { ...overlapWhere, busId: trip.busId }, select: { id: true } })) {
+    if (await transaction.trip.findFirst({ where: { ...overlapWhere, busId }, select: { id: true } })) {
       throw new TripPersistenceError("BUS_SCHEDULE_CONFLICT");
     }
     if (driverId && await transaction.trip.findFirst({ where: { ...overlapWhere, driverId }, select: { id: true } })) {
@@ -272,7 +291,7 @@ export async function updateScheduledTripRecord(
     }
 
     const shiftMs = departureTime.getTime() - trip.departureTime.getTime();
-    for (const stop of trip.tripStops) {
+    for (const stop of shiftMs ? trip.tripStops : []) {
       await transaction.tripStop.update({
         where: { id: stop.id },
         data: {
@@ -289,10 +308,18 @@ export async function updateScheduledTripRecord(
         estimatedArrivalTime,
         boardingDeadline: new Date(trip.boardingDeadline.getTime() + shiftMs),
         driverId,
+        busId,
+        ...(isReplacement ? { blockId: null, blockSequence: null } : {}),
       },
     });
+    if (assignmentChanged && actorId) {
+      await transaction.tripStatusHistory.create({ data: {
+        tripId, fromStatus: trip.status, toStatus: trip.status, actorId, occurredAt: now, operationalAction: "ASSIGNMENT_CHANGED",
+        reason: `Assignment changed from Bus ${trip.busId}, Driver ${trip.driverId ?? "unassigned"} to Bus ${busId}, Driver ${driverId ?? "unassigned"}. ${input.reason ?? "Schedule update"}`,
+      } });
+    }
 
-    if (trip.blockId && input.departureTime) {
+    if (trip.blockId && (input.departureTime || isReplacement)) {
       await resequenceBlockTrips(transaction, trip.blockId);
     }
 
@@ -578,7 +605,11 @@ export async function listTripRecords(
   }
   if (query.date) {
     const { startUtc, endUtcExclusive } = mytServiceDayBounds(query.date);
-    where.departureTime = { gte: startUtc, lt: endUtcExclusive };
+    if (viewerStudentId) {
+      where.tripStops = { some: { plannedDeparture: { gte: startUtc, lt: endUtcExclusive } } };
+    } else {
+      where.departureTime = { gte: startUtc, lt: endUtcExclusive };
+    }
   }
 
   const [records, viewer] = await Promise.all([
@@ -706,16 +737,25 @@ export async function listServiceBlockRecords() {
 }
 
 export async function listDriverOperationRecords(driverId: string) {
-  return prisma.trip.findMany({
+  const candidates = await prisma.trip.findMany({
     where: {
       driverId,
       status: { in: ["NOT_STARTED", "BOARDING", "DEPARTED"] },
     },
     include: {
       route: { include: { line: true } },
-      bus: { select: { plateNumber: true } },
+      bus: { select: { plateNumber: true, status: true, deletedAt: true } },
       block: { select: { code: true } },
     },
     orderBy: [{ departureTime: "asc" }, { id: "asc" }],
   });
+  const active = await prisma.trip.findMany({
+    where: { busId: { in: candidates.map(({ busId }) => busId) }, status: { in: ["BOARDING", "DEPARTED"] } },
+    select: { id: true, busId: true },
+  });
+  return candidates.map((trip) => ({
+    ...trip,
+    blockedByBus: trip.bus.status !== "ACTIVE" || trip.bus.deletedAt !== null ||
+      active.some((other) => other.busId === trip.busId && other.id !== trip.id),
+  }));
 }

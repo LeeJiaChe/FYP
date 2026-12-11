@@ -63,6 +63,7 @@ export async function createWalkInIntent(
     boardingTripStopId: intent.boardingTripStopId,
     dropOffTripStopId: intent.dropOffTripStopId,
     status: intent.status,
+    outcomeReason: intent.outcomeReason,
     issuedAt: intent.issuedAt,
     expiresAt: intent.expiresAt,
     guaranteesBoarding: false as const,
@@ -98,6 +99,7 @@ export async function listMyWalkInIntents(actor: WalkInActor) {
   return intents.map((intent) => ({
     id: intent.id,
     status: intent.status,
+    outcomeReason: intent.outcomeReason,
     issuedAt: intent.issuedAt,
     expiresAt: intent.expiresAt,
     boardingTripStopId: intent.boardingTripStopId,
@@ -114,6 +116,7 @@ export async function listMyWalkInIntents(actor: WalkInActor) {
       ? {
           id: intent.journey.id,
           status: intent.journey.status,
+          outcomeReason: intent.journey.outcomeReason,
           boardedAt: intent.journey.boardedAt,
           actualAlightedAt: intent.journey.actualAlightedAt,
           alightingMethod: intent.journey.alightingMethod,

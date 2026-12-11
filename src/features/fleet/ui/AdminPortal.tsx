@@ -21,6 +21,7 @@ import { AnalyticsTab } from "@/features/analytics/ui";
 import type { CurrentUser } from "@/shared/ui/current-user";
 import {
   formatMytDate,
+  formatMytDateTime,
   formatMytTime,
   isoToMytLocalDateTime,
   mytLocalDateTimeToIso,
@@ -108,6 +109,11 @@ export default function AdminPortal({
   const [showTripModal, setShowTripModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showBlockModal, setShowBlockModal] = useState(false);
+  const [assignmentReason, setAssignmentReason] = useState("");
+  const [editingDeparture, setEditingDeparture] = useState("");
+  const [confirmServiceTrip, setConfirmServiceTrip] = useState<string | null>(null);
+  const [serviceTime, setServiceTime] = useState("");
+  const [serviceReason, setServiceReason] = useState("");
   const [editingTripId, setEditingTripId] = useState<string | null>(null);
   const [newTrip, setNewTrip] = useState({
     lineId: "",
@@ -343,6 +349,10 @@ export default function AdminPortal({
   }
 
 
+  function pendingBusTrips(busId: string | null) {
+    return trips.filter((trip: any) => trip.busId === busId && trip.status === "NOT_STARTED");
+  }
+
   async function handleCreateBus(e: React.FormEvent) {
     e.preventDefault();
     setIsSubmitting(true);
@@ -351,7 +361,10 @@ export default function AdminPortal({
         method: editingBusId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          editingBusId ? { id: editingBusId, ...newBus } : newBus,
+          editingBusId ? { id: editingBusId, ...newBus,
+            confirmedTripIds: newBus.status !== "ACTIVE" && buses.find((bus: any) => bus.id === editingBusId)?.status === "ACTIVE"
+              ? pendingBusTrips(editingBusId).map((trip: any) => trip.id) : undefined,
+          } : newBus,
         ),
       });
 
@@ -369,7 +382,7 @@ export default function AdminPortal({
           standingCapacity: 8,
           status: "ACTIVE",
         });
-        fetchBuses();
+        await Promise.all([fetchBuses(), fetchTrips()]);
       } else {
         const data = await res.json();
         toast.error(typeof data.error === "string" ? data.error : data.error?.message || "Failed to save bus");
@@ -435,9 +448,11 @@ export default function AdminPortal({
       const payload = editingTripId
         ? {
             driverId: newTrip.driverId || null,
-            departureTime: newTrip.departureTime
+            busId: newTrip.busId,
+            reason: assignmentReason.trim() || undefined,
+            departureTime: newTrip.departureTime !== editingDeparture
               ? mytLocalDateTimeToIso(newTrip.departureTime)
-              : "",
+              : undefined,
           }
         : {
             routeId: newTrip.routeId,
@@ -661,7 +676,9 @@ export default function AdminPortal({
         toast.success("Route deactivated");
       }
       if (kind === "bus") {
-        await mutateSimple(`/api/admin/buses?id=${item.id}`, "DELETE");
+        const query = new URLSearchParams({ id: item.id });
+        if (item.status === "ACTIVE") pendingBusTrips(item.id).forEach((trip: any) => query.append("tripId", trip.id));
+        await mutateSimple(`/api/admin/buses?${query}`, "DELETE");
         await Promise.all([fetchBuses(), fetchTrips()]);
         toast.success("Bus retired");
       }
@@ -1085,6 +1102,8 @@ export default function AdminPortal({
               }}
               onEditTrip={(trip) => {
                 setEditingTripId(trip.id);
+                setEditingDeparture(isoToMytLocalDateTime(trip.departureTime));
+                setAssignmentReason("");
                 setNewTrip({
                   lineId: trip.lineId,
                   routeId: trip.routeId,
@@ -1096,6 +1115,11 @@ export default function AdminPortal({
                 setShowTripModal(true);
               }}
               onCancelTrip={handleCancelTrip}
+              onConfirmService={(trip) => {
+                setConfirmServiceTrip(trip.id);
+                setServiceTime("");
+                setServiceReason("");
+              }}
             />
           )}
 
@@ -1232,6 +1256,12 @@ export default function AdminPortal({
                 className="input-field"
               />
             </div>
+            {editingBusId && newBus.status !== "ACTIVE" && pendingBusTrips(editingBusId).length > 0 && (
+              <section>
+                <p>Saving cancels the listed trips. Close this form and reassign them first to keep them in service.</p>
+                <ul>{pendingBusTrips(editingBusId).map((trip: any) => <li key={trip.id}>{trip.routeName} · {formatMytDateTime(trip.departureTime)} MYT</li>)}</ul>
+              </section>
+            )}
             <div className="admin-form-actions">
               <button
                 type="button"
@@ -1545,8 +1575,8 @@ export default function AdminPortal({
                   id={`trip-${key}`}
                   required={req}
                   disabled={Boolean(
-                    (editingTripId && ["lineId", "routeId", "busId", "blockId"].includes(key)) ||
-                      (key === "busId" && newTrip.blockId),
+                    (editingTripId && ["lineId", "routeId", "blockId"].includes(key)) ||
+                      (key === "busId" && newTrip.blockId && !editingTripId),
                   )}
                   value={(newTrip as any)[key]}
                   onChange={(e) => {
@@ -1599,6 +1629,12 @@ export default function AdminPortal({
               />
             </div>
 
+            {editingTripId && (
+              <label className="block text-xs">
+                Reassignment reason
+                <input className="input-field" value={assignmentReason} onChange={(event) => setAssignmentReason(event.target.value)} maxLength={240} />
+              </label>
+            )}
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
               Intermediate and final times are derived from the Route
               travel-time offsets. A selected ServiceBlock locks the Trip to
@@ -1628,6 +1664,26 @@ export default function AdminPortal({
           </form>
         </Modal>
       )}
+
+      <Modal isOpen={confirmServiceTrip !== null} title="Confirm continuing service" onClose={() => setConfirmServiceTrip(null)}>
+        <form className="admin-form" onSubmit={async (event) => {
+          event.preventDefault();
+          try {
+            await mutateSimple(`/api/trips/${confirmServiceTrip}/progress`, "POST", {
+              action: "CONFIRM_SERVICE", serviceTime: mytLocalDateTimeToIso(serviceTime), reason: serviceReason,
+            });
+            setConfirmServiceTrip(null);
+            await fetchTrips();
+            toast.success("Continuing service confirmed");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Confirmation failed");
+          }
+        }}>
+          <label>Expected service start (MYT)<input className="input-field" type="datetime-local" required value={serviceTime} onChange={(event) => setServiceTime(event.target.value)} /></label>
+          <label>Reason<input className="input-field" required minLength={3} maxLength={300} value={serviceReason} onChange={(event) => setServiceReason(event.target.value)} /></label>
+          <button className="btn-primary" type="submit">Confirm service</button>
+        </form>
+      </Modal>
 
       {showBulkModal && (
         <Modal
@@ -1947,7 +2003,7 @@ export default function AdminPortal({
         }
         message={
           destructiveTarget?.kind === "bus"
-            ? `Retire ${destructiveTarget.item.plateNumber}? Future NOT_STARTED Trips will be cancelled.`
+            ? `Retire ${destructiveTarget.item.plateNumber}? Affected trips: ${pendingBusTrips(destructiveTarget.item.id).map((trip: any) => `${trip.routeName} (${formatMytDateTime(trip.departureTime)} MYT)`).join(", ") || "none"}. Use Timetable to reassign affected trips before confirming.`
             : destructiveTarget?.kind === "route"
               ? `Deactivate ${destructiveTarget.item.name}? Existing Trips are not rewritten.`
               : destructiveTarget

@@ -54,6 +54,12 @@ export function mytServiceDayBounds(serviceDate: string): {
   };
 }
 
+export function mytCalendarOpening(plannedDeparture: Date, calendarDays: number): Date {
+  const { startUtc } = mytServiceDayBounds(toMytServiceDateKey(plannedDeparture));
+  startUtc.setUTCDate(startUtc.getUTCDate() - calendarDays);
+  return startUtc;
+}
+
 export function mytLocalDateTimeToIso(localValue: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(
     localValue,

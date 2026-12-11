@@ -5,7 +5,7 @@ import { ThemeProvider, type ThemeId } from "@/lib/theme";
 import { Toaster } from "react-hot-toast";
 
 export const metadata: Metadata = {
-  title: "TAR UMT Shuttle Management System",
+  title: "Campus Shuttle Management System",
   description:
     "Journey reservation, QR boarding validation, fleet operations and simulated GPS tracking prototype",
   formatDetection: {

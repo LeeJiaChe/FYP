@@ -3,7 +3,7 @@ import "server-only";
 import { createHmac, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 
-import { studentEmailSchema } from "@/shared/validation/student-identity";
+import { institutionalEmailSchema } from "@/shared/validation/student-identity";
 import type { VerifiedGoogleStudentIdentity } from "../domain/google-student-identity";
 
 export const GOOGLE_ONBOARDING_COOKIE = "fyp_google_student_onboarding";
@@ -24,6 +24,7 @@ export interface GoogleOnboardingConfiguration {
   readonly signingSecret: string;
   readonly runtime: "development" | "test" | "production";
   readonly hostedDomain: string;
+  readonly emailDomain?: string;
   readonly ttlMs: number;
 }
 
@@ -92,7 +93,7 @@ export function verifyGoogleOnboardingState(
       return null;
     }
     const configuredDomain = configuration.hostedDomain;
-    const studentEmail = studentEmailSchema.safeParse(payload.email);
+    const studentEmail = institutionalEmailSchema(configuration.emailDomain).safeParse(payload.email);
     if (
       !configuredDomain ||
       payload.hostedDomain.toLowerCase() !== configuredDomain ||

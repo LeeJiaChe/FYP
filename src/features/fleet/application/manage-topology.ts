@@ -20,7 +20,6 @@ import {
   listActiveStopsRecord,
   listServiceLinesRecord,
   retireRouteRecord,
-  retireBusRecord,
   retireStopRecord,
   updateBusRecord,
   updateRouteRecord,
@@ -33,6 +32,7 @@ import {
   notFound,
   validationError,
 } from "@/shared/application/application-error";
+import { notifyRealtime } from "@/lib/realtime-client";
 import { systemClock, type Clock } from "@/shared/time/clock";
 
 export interface FleetActor {
@@ -118,6 +118,7 @@ function busDto(bus: Awaited<ReturnType<typeof createBusRecord>>) {
 
 function fleetFailure(error: unknown): never {
   if (error instanceof FleetPersistenceError) {
+    if (error.code === "BUS_DISPOSITION_REQUIRED") throw conflict("Review or reassign affected Trips before confirming this Bus status change.");
     if (error.code === "NOT_FOUND") throw notFound("Fleet asset not found");
     if (error.code === "DUPLICATE") throw conflict("Fleet asset already exists");
     if (error.code === "DUPLICATE_ACTIVE_ROUTE") {
@@ -158,23 +159,18 @@ export async function updateBus(
 ) {
   requireAdmin(actor);
   try {
-    return busDto(await updateBusRecord(actor.userId, input, clock.now()));
+    const result = await updateBusRecord(actor.userId, input, clock.now());
+    await Promise.all(result.cancelledTripIds.map((tripId) => notifyRealtime(`trip:${tripId}`, "trip.changed", {
+      entityId: tripId, changedAt: clock.now().toISOString(), reason: "TRIP_CANCELLED",
+    })));
+    return busDto(result.bus);
   } catch (error) {
     fleetFailure(error);
   }
 }
 
-export async function retireBus(
-  actor: FleetActor,
-  id: string,
-  clock: Clock = systemClock,
-) {
-  requireAdmin(actor);
-  try {
-    return busDto(await retireBusRecord(actor.userId, id, clock.now()));
-  } catch (error) {
-    fleetFailure(error);
-  }
+export async function retireBus(actor: FleetActor, id: string, clock: Clock = systemClock, confirmedTripIds?: string[]) {
+  return updateBus(actor, { id, status: "RETIRED", confirmedTripIds }, clock);
 }
 
 export async function listStops(actor: FleetActor) {

@@ -104,11 +104,7 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
   }
 
   async function markAllRead() {
-    await Promise.all(
-      notifications.filter((item) => !item.isRead).map((item) =>
-        fetch(`/api/notifications/${item.id}/read`, { method: "PATCH" }),
-      ),
-    );
+    await fetch("/api/notifications/read-all", { method: "PATCH" });
     void fetchNotifications();
   }
 
@@ -132,12 +128,12 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
   return (
     <header className="nav-glass sticky top-0 z-50">
       <div className="nav-inner mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <Link href={homeHref} className="nav-brand group flex min-w-0 items-center gap-3" aria-label="TAR UMT Shuttle home">
+        <Link href={homeHref} className="nav-brand group flex min-w-0 items-center gap-3" aria-label="Campus Shuttle home">
           <span className="nav-brand-mark grid size-9 shrink-0 place-items-center rounded-[9px] bg-[var(--institutional)] text-white">
             <Bus aria-hidden className="size-5" strokeWidth={1.8} />
           </span>
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-sm font-semibold tracking-[-0.01em] text-[var(--text)] sm:text-base">TAR UMT Shuttle</span>
+            <span className="block truncate text-sm font-semibold tracking-[-0.01em] text-[var(--text)] sm:text-base">Campus Shuttle</span>
             <span className="hidden text-[0.68rem] font-medium text-[var(--text-muted)] sm:block">Campus transport operations</span>
           </span>
         </Link>

@@ -16,9 +16,9 @@ import {
 } from "./application/password-login";
 import {
   registerStudent as registerLegacyStudent,
-  resendStudentVerification,
+  resendStudentVerification as resendLegacyVerification,
   StudentRegistrationError,
-  verifyStudentEmail,
+  verifyStudentEmail as verifyLegacyStudentEmail,
 } from "./application/register-student";
 import {
   requestStaffPasswordReset as requestStaffPasswordResetUseCase,
@@ -46,8 +46,6 @@ export {
   StudentRegistrationError,
   clearedGoogleOnboardingCookieOptions,
   googleOnboardingCookieOptions,
-  resendStudentVerification,
-  verifyStudentEmail,
 };
 
 export {
@@ -68,10 +66,22 @@ export async function registerStudent(input: {
   if (!(await isFixtureDemoAuthEnabled())) {
     throw new StudentRegistrationError(
       "REGISTRATION_DISABLED",
-      "Student password registration is disabled. Continue with TAR UMT Google.",
+      "Student password registration is disabled. Continue with your institutional Google account.",
     );
   }
   return registerLegacyStudent(input);
+}
+
+export async function verifyStudentEmail(...args: Parameters<typeof verifyLegacyStudentEmail>) {
+  if (!(await isFixtureDemoAuthEnabled())) {
+    throw new StudentRegistrationError("REGISTRATION_DISABLED", "Use institutional Google sign-in.");
+  }
+  return verifyLegacyStudentEmail(...args);
+}
+
+export async function resendStudentVerification(...args: Parameters<typeof resendLegacyVerification>) {
+  if (!(await isFixtureDemoAuthEnabled())) return { accepted: true };
+  return resendLegacyVerification(...args);
 }
 
 export function googleStudentConfiguration() {
@@ -100,6 +110,7 @@ export async function loginGoogleStudent(credential: string) {
     credential,
     clientId: serverEnvironment.googleStudent.clientId,
     hostedDomain: serverEnvironment.googleStudent.hostedDomain,
+    emailDomain: serverEnvironment.googleStudent.emailDomain,
     verifier: googleCredentialVerifier,
     store: googleStudentIdentityStore,
   });
@@ -162,3 +173,5 @@ export async function resetStaffPassword(input: {
 
 export { createDriverSchema, updateDriverSchema } from "./contracts/driver.schemas";
 export { createDriver, listDrivers, updateDriver } from "./application/manage-drivers";
+
+export { setStudentAccountStatus } from "./infrastructure/student-account.prisma.server";

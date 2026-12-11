@@ -2,20 +2,24 @@
 
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { productPolicy } from "@/shared/config/policies";
-import { formatMytDate } from "@/shared/time/operational-time";
+import { useOperationalClock } from "@/shared/ui/useOperationalClock";
+import { formatMytDate, formatMytDateTime } from "@/shared/time/operational-time";
 
 interface PenaltiesTabProps {
   user?: any;
   penalties: any[];
+  credit?: { score: number; nextRecoveryAt: string | null; history: { id: string; reason: string; points: number; balance: number; occurredAt: string }[] } | null;
   onOpenAppealModal: (penalty: any) => void;
 }
 
 export default function PenaltiesTab({
   user,
   penalties,
+  credit,
   onOpenAppealModal,
 }: PenaltiesTabProps) {
-  const currentCreditScore = user?.creditScore ?? 100;
+  const currentCreditScore = credit?.score ?? user?.creditScore ?? 100;
+  const now = useOperationalClock();
 
   return (
     <div className="account-view animate-fade-in">
@@ -28,17 +32,24 @@ export default function PenaltiesTab({
           <p className="section-subtitle">
             Each reserved no-show deducts up to {productPolicy.noShowPenaltyPoints} credit
             points. Scores below {productPolicy.bookingRestrictionBelowCredit} restrict
-            future booking.
+            future booking. Credit recovers by {productPolicy.creditRecoveryPoints} points per complete penalty-free day.
           </p>
         </div>
 
         <div className={`credit-score ${currentCreditScore < productPolicy.bookingRestrictionBelowCredit ? "is-restricted" : ""}`}>
           <span>Current credit</span>
+          {credit?.nextRecoveryAt && <p>Next recovery {formatMytDateTime(credit.nextRecoveryAt)} MYT</p>}
           <strong className="tabular-nums">{currentCreditScore}<small>/{productPolicy.initialCredit}</small></strong>
           <p>{currentCreditScore < productPolicy.bookingRestrictionBelowCredit ? "Reservation restricted" : "Booking available"}</p>
         </div>
       </section>
 
+      {credit && credit.history.length > 0 && <section className="penalty-list" aria-label="Credit history">
+        <header><h3>Credit history</h3></header>
+        <ul>{credit.history.map((entry) => (
+          <li key={entry.id}>{formatMytDateTime(entry.occurredAt)} MYT · {entry.reason.replaceAll("_", " ").toLowerCase()} · {entry.points > 0 ? "+" : ""}{entry.points} · balance {entry.balance}</li>
+        ))}</ul>
+      </section>}
       <section className="penalty-list" aria-labelledby="penalty-history-heading">
         <header><h3 id="penalty-history-heading">Penalty history</h3><span>{penalties.length}</span></header>
         {penalties.length === 0 ? (
@@ -88,7 +99,7 @@ export default function PenaltiesTab({
                 )}
               </div>
 
-              {p.status === "ACTIVE" && !p.appeal && (
+              {p.status === "ACTIVE" && !p.appeal && now - new Date(p.createdAt).getTime() <= productPolicy.appealWindowMs && (
                 <button
                   onClick={() => onOpenAppealModal(p)}
                   className="btn-secondary penalty-action"

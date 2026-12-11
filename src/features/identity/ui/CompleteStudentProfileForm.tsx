@@ -40,7 +40,7 @@ export function CompleteStudentProfileForm({ profile }: {
         <label htmlFor="google-account" className="mb-1.5 block text-xs font-semibold text-slate-300">Google account</label>
         <input id="google-account" value={profile.email} readOnly className="input-field opacity-80" />
         <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-400">
-          <CheckCircle2 className="h-3.5 w-3.5" /> Verified TAR UMT Google account
+          <CheckCircle2 className="h-3.5 w-3.5" /> Verified institutional Google account
         </p>
       </div>
       <div>

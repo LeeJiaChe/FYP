@@ -154,6 +154,8 @@ export interface OperationsAnalyticsRawData {
     waitlistEntries: Array<{
       id: string;
       status: string;
+      studentId?: string;
+      outcomeReason?: string | null;
       promotedBookingId: string | null;
       boardingTripStop: { stopCode: string; stopName: string; position: number };
       dropOffTripStop: { stopCode: string; stopName: string; position: number };
@@ -161,6 +163,8 @@ export interface OperationsAnalyticsRawData {
     walkInIntents: Array<{
       id: string;
       status: string;
+      studentId?: string;
+      outcomeReason?: string | null;
       boardingTripStop: { stopCode: string; stopName: string; position: number };
       dropOffTripStop: { stopCode: string; stopName: string; position: number };
     }>;
@@ -293,6 +297,8 @@ export async function fetchOperationsAnalyticsRawData(
           select: {
             id: true,
             status: true,
+            studentId: true,
+            outcomeReason: true,
             promotedBookingId: true,
             boardingTripStop: {
               select: { stopCode: true, stopName: true, position: true },
@@ -306,6 +312,8 @@ export async function fetchOperationsAnalyticsRawData(
           select: {
             id: true,
             status: true,
+            studentId: true,
+            outcomeReason: true,
             boardingTripStop: {
               select: { stopCode: true, stopName: true, position: true },
             },

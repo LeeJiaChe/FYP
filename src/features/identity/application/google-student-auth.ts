@@ -79,6 +79,7 @@ export async function verifyGoogleStudentCredential(input: {
   credential: string;
   clientId: string;
   hostedDomain: string;
+  emailDomain?: string;
   verifier: GoogleCredentialVerifier;
   now?: Date;
 }): Promise<VerifiedGoogleStudentIdentity> {
@@ -98,6 +99,7 @@ export async function verifyGoogleStudentCredential(input: {
       claims,
       clientId: input.clientId,
       hostedDomain: input.hostedDomain,
+      emailDomain: input.emailDomain,
       now: input.now ?? new Date(),
     });
   } catch (error) {
@@ -124,6 +126,7 @@ export async function authenticateGoogleStudent(input: {
   credential: string;
   clientId: string;
   hostedDomain: string;
+  emailDomain?: string;
   verifier: GoogleCredentialVerifier;
   store: GoogleStudentIdentityStore;
   now?: Date;

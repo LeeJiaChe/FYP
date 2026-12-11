@@ -11,7 +11,7 @@ export const journeySelectionSchema = z.object({
 export const journeyAvailabilityQuerySchema = journeySelectionSchema;
 
 export const createReservedBookingSchema = journeySelectionSchema.extend({
-  tripSeatId: uuidSchema,
+  tripSeatId: uuidSchema.optional(),
 });
 
 export const joinWaitlistSchema = journeySelectionSchema;

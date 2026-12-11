@@ -11,6 +11,7 @@ export default function TripsTab({
   onCreateBlock,
   onEditTrip,
   onCancelTrip,
+  onConfirmService,
 }: {
   isDriverPortal?: boolean;
   trips: any[];
@@ -18,6 +19,7 @@ export default function TripsTab({
   onOpenBulk?: (() => void) | null;
   onCreateBlock?: (() => void) | null;
   onEditTrip?: ((trip: any) => void) | null;
+  onConfirmService?: (trip: any) => void;
   onCancelTrip?: ((trip: any) => void) | null;
 }) {
   const grouped = trips.reduce<Record<string, any[]>>((result, trip) => {
@@ -114,10 +116,13 @@ export default function TripsTab({
                     <span
                       className={`badge ${trip.status === "CANCELLED" ? "badge-red" : trip.status === "ARRIVED" ? "badge-green" : "badge-blue"}`}
                     >
-                      {trip.status}
+                      {trip.interruptedAt ? "Interrupted" : trip.serviceState === "SERVICE_UNCONFIRMED" ? "Unconfirmed" : trip.serviceState === "AWAITING_STAFFING" ? "Awaiting staffing" : trip.status}
                       {trip.delayMinutes ? ` · expected +${trip.delayMinutes} min` : ""}
                     </span>
                     <div className="row-actions">
+                      {trip.serviceState === "SERVICE_UNCONFIRMED" && onConfirmService && (
+                        <button className="btn-ghost" onClick={() => onConfirmService(trip)}>Confirm service</button>
+                      )}
                       {trip.status === "NOT_STARTED" && !isDriverPortal && onEditTrip && (
                         <button
                           onClick={() => onEditTrip(trip)}

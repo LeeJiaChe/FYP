@@ -56,7 +56,7 @@ export default function LoginForm({ demoMode }: { demoMode: boolean }) {
           </Link>
           <h1 className="text-2xl font-extrabold tracking-tight">Welcome back</h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Secure access to TAR UMT Shuttle
+            Secure access to Campus Shuttle
           </p>
         </div>
 

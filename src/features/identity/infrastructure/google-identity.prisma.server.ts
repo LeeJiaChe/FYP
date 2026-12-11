@@ -16,6 +16,7 @@ const sessionUserSelect = {
   studentId: true,
   creditScore: true,
   sessionVersion: true,
+  disabledAt: true,
 } as const;
 
 function isUniqueConstraint(error: unknown): boolean {
@@ -59,6 +60,7 @@ export const googleStudentIdentityStore: GoogleStudentIdentityStore = {
           });
 
           if (linked) {
+            if (linked.user.disabledAt) return { kind: "IDENTITY_CONFLICT" as const };
             if (linked.user.role !== "STUDENT") {
               return { kind: "PRIVILEGED_ACCOUNT_CONFLICT" as const };
             }
@@ -91,6 +93,7 @@ export const googleStudentIdentityStore: GoogleStudentIdentityStore = {
             select: sessionUserSelect,
           });
           if (!emailOwner) return { kind: "ONBOARDING_REQUIRED" as const };
+          if (emailOwner.disabledAt) return { kind: "IDENTITY_CONFLICT" as const };
           if (emailOwner.role !== "STUDENT") {
             return { kind: "PRIVILEGED_ACCOUNT_CONFLICT" as const };
           }

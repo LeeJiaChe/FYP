@@ -1,3 +1,4 @@
+import { STUDENT_EMAIL_DOMAIN } from "../validation/student-identity";
 import { z } from "zod";
 
 const SECRET_MINIMUM_LENGTH = 32;
@@ -85,6 +86,7 @@ const rawServerEnvironmentSchema = z
       (value) => typeof value === "string" && !value.trim() ? undefined : value,
       hostedDomainSchema.optional(),
     ),
+    GOOGLE_STUDENT_EMAIL_DOMAIN: hostedDomainSchema.default(STUDENT_EMAIL_DOMAIN),
     DEMO_STUDENT_PASSWORD_LOGIN_ENABLED: z
       .enum(["true", "false"])
       .default("false")
@@ -221,6 +223,7 @@ export interface ServerEnvironment {
   readonly googleStudent: {
     readonly clientId: string;
     readonly hostedDomain: string;
+    readonly emailDomain: string;
     readonly configured: boolean;
   };
   readonly demoAuth: {
@@ -281,6 +284,7 @@ export function parseServerEnvironment(
     googleStudent: Object.freeze({
       clientId: environment.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
       hostedDomain: environment.GOOGLE_STUDENT_HOSTED_DOMAIN ?? "",
+      emailDomain: environment.GOOGLE_STUDENT_EMAIL_DOMAIN,
       configured: Boolean(environment.NEXT_PUBLIC_GOOGLE_CLIENT_ID && environment.GOOGLE_STUDENT_HOSTED_DOMAIN),
     }),
     demoAuth: Object.freeze({
