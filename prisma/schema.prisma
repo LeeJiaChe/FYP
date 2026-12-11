@@ -337,6 +337,7 @@ model TripStop {
   segmentsTo              TripSegment[]   @relation("TripSegmentTo")
   boardingBookings        Booking[]       @relation("BookingBoardingStop")
   dropOffBookings         Booking[]       @relation("BookingDropOffStop")
+  progressCorrections TripStatusHistory[]
   boardingWaitlistEntries WaitlistEntry[] @relation("WaitlistBoardingStop")
   dropOffWaitlistEntries  WaitlistEntry[] @relation("WaitlistDropOffStop")
   boardingWalkInIntents   WalkInIntent[]  @relation("WalkInIntentBoardingStop")
@@ -395,6 +396,7 @@ model Booking {
   checkInMethod      CheckInMethod?
   checkedInAt        DateTime?
   checkedInById      String?
+  identityCardVerifiedAt DateTime?
   outcomeReason      String?
   actualAlightedAt   DateTime?
   alightingMethod    AlightingMethod?
@@ -492,6 +494,7 @@ model WalkInJourney {
   boardedAt          DateTime
   boardingMethod     CheckInMethod
   boardedById        String?
+  identityCardVerifiedAt DateTime?
   outcomeReason      String?
   status             WalkInJourneyStatus    @default(BOARDED)
   actualAlightedAt   DateTime?
@@ -531,6 +534,10 @@ model TripStatusHistory {
   reason     String?
   occurredAt DateTime   @default(now())
   operationalAction String?
+  affectedTripStopId String? @db.Uuid
+  affectedTripStop TripStop? @relation(fields: [tripId, affectedTripStopId], references: [tripId, id], onDelete: Restrict)
+  progressBefore Json?
+  progressAfter Json?
 
   @@index([tripId, occurredAt])
   @@index([actorId, occurredAt])

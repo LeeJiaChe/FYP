@@ -151,6 +151,10 @@ test("assigned driver starts boarding and performs a real manual boarding mutati
   await page.getByRole("button", { name: /Manifest/ }).click();
   const passenger = page.getByRole("article").filter({ hasText: "E2E Boarding Student" }).first();
   await passenger.getByRole("button", { name: "Manual board" }).click();
+  const cardCheck = page.getByRole("dialog", { name: "Confirm identity card" });
+  await expect(cardCheck.getByRole("button", { name: "Confirm manual boarding" })).toBeDisabled();
+  await cardCheck.getByRole("checkbox", { name: "I visually checked the physical student card" }).check();
+  await cardCheck.getByRole("button", { name: "Confirm manual boarding" }).click();
   await expect(page.getByRole("article").filter({ hasText: "E2E Boarding Student" }).filter({ visible: true }).getByText("On board", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Trip", exact: true }).click();

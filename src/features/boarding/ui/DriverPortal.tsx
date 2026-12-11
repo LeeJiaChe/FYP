@@ -131,6 +131,10 @@ export default function DriverPortal({
   const { trips, loadingTrips, fetchTrips } = useTrips(undefined, user?.id);
   const [walkInStudentId, setWalkInStudentId] = useState("");
   const [walkInDropOff, setWalkInDropOff] = useState("");
+  const [manualPassenger, setManualPassenger] = useState<{
+    kind: "RESERVED" | "WALK_IN"; id: string; name: string; studentId: string | null;
+  } | null>(null);
+  const [manualCardChecked, setManualCardChecked] = useState(false);
   const [cardConfirmed, setCardConfirmed] = useState(false);
   const [operation, setOperation] = useState<DriverOperation | null>(null);
   const [operationLoading, setOperationLoading] = useState(true);
@@ -262,35 +266,23 @@ export default function DriverPortal({
     }
   }
 
-  async function manualWalkIn(intentId: string) {
-    if (!activeTripId) return;
+  async function confirmManualPassenger(event: React.FormEvent) {
+    event.preventDefault();
+    if (!activeTripId || !manualPassenger || !manualCardChecked) return;
     setSubmitting(true);
     try {
+      const { kind, id } = manualPassenger;
       await mutate(`/api/trips/${activeTripId}/manual-checkin`, {
-        kind: "WALK_IN",
-        walkInIntentId: intentId,
+        kind, identityCardConfirmed: true, ...(kind === "RESERVED" ? { bookingId: id } : { walkInIntentId: id }),
       });
-      toast.success("Walk-in passenger admitted");
+      toast.success(kind === "RESERVED" ? "Reserved passenger boarded manually" : "Walk-in passenger admitted");
       setDialog(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Walk-in admission failed");
+      toast.error(error instanceof Error ? error.message : "Manual boarding failed");
     } finally {
+      setManualPassenger(null);
+      setManualCardChecked(false);
       setSubmitting(false);
-    }
-  }
-
-  async function manualReservedBoarding(passenger: ManifestPassenger) {
-    if (!activeTripId || passenger.kind !== "RESERVED") return;
-    try {
-      await mutate(`/api/trips/${activeTripId}/manual-checkin`, {
-        kind: "RESERVED",
-        bookingId: passenger.recordId,
-      });
-      toast.success("Reserved passenger boarded manually");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Manual boarding failed",
-      );
     }
   }
 
@@ -372,7 +364,7 @@ export default function DriverPortal({
                 {kind === "board" && passenger.kind === "RESERVED" && (
                   <button
                     type="button"
-                    onClick={() => void manualReservedBoarding(passenger)}
+                    onClick={() => setManualPassenger({ kind: "RESERVED", id: passenger.recordId, name: passenger.passengerName, studentId: passenger.studentId })}
                     className="btn-secondary"
                   >
                     Manual board
@@ -864,8 +856,16 @@ export default function DriverPortal({
         />
       )}
 
+      <Modal isOpen={manualPassenger !== null} title="Confirm identity card" onClose={() => { setManualPassenger(null); setManualCardChecked(false); }}>
+        {manualPassenger && <form className="driver-dialog-form" onSubmit={confirmManualPassenger}>
+          <p>{manualPassenger.name} · {manualPassenger.studentId ?? "Student ID unavailable"}</p>
+          <label><input type="checkbox" checked={manualCardChecked} onChange={(event) => setManualCardChecked(event.target.checked)} /> I visually checked the physical student card</label>
+          <button type="submit" className="btn-primary" disabled={!manualCardChecked || submitting}>Confirm manual boarding</button>
+        </form>}
+      </Modal>
+
       <Modal
-        isOpen={dialog !== null}
+        isOpen={dialog !== null && !manualPassenger}
         onClose={() => !submitting && setDialog(null)}
         title={dialog === "delay" ? "Report expected delay" : "Manual walk-in admission"}
         maxWidth="sm"
@@ -919,7 +919,7 @@ export default function DriverPortal({
                     <button
                       type="button"
                       disabled={submitting}
-                      onClick={() => void manualWalkIn(intent.id)}
+                      onClick={() => setManualPassenger({ kind: "WALK_IN", id: intent.id, name: intent.passengerName, studentId: intent.studentId })}
                       className="btn-primary mt-3 w-full"
                     >
                       Admit

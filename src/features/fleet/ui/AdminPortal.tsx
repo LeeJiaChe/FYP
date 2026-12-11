@@ -111,6 +111,8 @@ export default function AdminPortal({
   const [showBlockModal, setShowBlockModal] = useState(false);
   const [assignmentReason, setAssignmentReason] = useState("");
   const [editingDeparture, setEditingDeparture] = useState("");
+  const [arrivalCorrection, setArrivalCorrection] = useState<{ tripId: string; id: string; stopName: string; actualArrival: string } | null>(null);
+  const [arrivalReason, setArrivalReason] = useState("");
   const [confirmServiceTrip, setConfirmServiceTrip] = useState<string | null>(null);
   const [serviceTime, setServiceTime] = useState("");
   const [serviceReason, setServiceReason] = useState("");
@@ -1115,6 +1117,7 @@ export default function AdminPortal({
                 setShowTripModal(true);
               }}
               onCancelTrip={handleCancelTrip}
+              onCorrectArrival={(tripId, stop) => { setArrivalReason(""); setArrivalCorrection({ tripId, ...stop }); }}
               onConfirmService={(trip) => {
                 setConfirmServiceTrip(trip.id);
                 setServiceTime("");
@@ -1664,6 +1667,31 @@ export default function AdminPortal({
           </form>
         </Modal>
       )}
+
+      <Modal isOpen={arrivalCorrection !== null} title="Correct recorded arrival" onClose={() => setArrivalCorrection(null)}>
+        {arrivalCorrection && <form className="admin-form" onSubmit={async (event) => {
+          event.preventDefault();
+          if (isSubmitting) return;
+          setIsSubmitting(true);
+          try {
+            await mutateSimple(`/api/trips/${arrivalCorrection.tripId}/progress`, "POST", {
+              action: "CORRECT_ARRIVAL", stopId: arrivalCorrection.id, expectedArrival: arrivalCorrection.actualArrival,
+              confirmed: true, reason: arrivalReason,
+            });
+            setArrivalCorrection(null);
+            await fetchTrips();
+            toast.success("Arrival corrected. The original event was retained in the audit history.");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Correction failed");
+          } finally { setIsSubmitting(false); }
+        }}>
+          <p>{arrivalCorrection.stopName} · {formatMytDateTime(arrivalCorrection.actualArrival)} MYT</p>
+          <p>Confirm that this arrival was recorded in error. You can reverse it only if passenger records are unaffected.</p>
+          <label>Reason<textarea className="input-field" required minLength={10} maxLength={300} value={arrivalReason} onChange={(event) => setArrivalReason(event.target.value)} /></label>
+          <label><input type="checkbox" required /> I confirm this was a mistaken arrival</label>
+          <button className="btn-primary" type="submit" disabled={isSubmitting}>Confirm arrival correction</button>
+        </form>}
+      </Modal>
 
       <Modal isOpen={confirmServiceTrip !== null} title="Confirm continuing service" onClose={() => setConfirmServiceTrip(null)}>
         <form className="admin-form" onSubmit={async (event) => {

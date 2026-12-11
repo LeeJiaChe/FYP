@@ -8,10 +8,12 @@ export const passTokenSchema = z.object({
   token: z.string().trim().min(20).max(4_096),
 });
 
+const cardVerification = { identityCardConfirmed: z.literal(true) };
+
 export const manualBoardingSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("RESERVED"), bookingId: uuidSchema }),
-  z.object({ kind: z.literal("WALK_IN"), walkInIntentId: uuidSchema }),
-  z.object({ kind: z.literal("WALK_IN_CARD"), studentId: studentIdSchema, dropOffTripStopId: uuidSchema, identityCardConfirmed: z.literal(true) }),
+  z.object({ kind: z.literal("RESERVED"), bookingId: uuidSchema, ...cardVerification }),
+  z.object({ kind: z.literal("WALK_IN"), walkInIntentId: uuidSchema, ...cardVerification }),
+  z.object({ kind: z.literal("WALK_IN_CARD"), studentId: studentIdSchema, dropOffTripStopId: uuidSchema, ...cardVerification }),
 ]);
 
 export const alightingSchema = z.union([
@@ -32,6 +34,13 @@ export const tripProgressSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("START_BOARDING"), reason: z.string().trim().min(3).max(300).optional() }),
   z.object({ action: z.literal("CONFIRM_SERVICE"), serviceTime: z.iso.datetime(), reason: z.string().trim().min(3).max(300) }),
   z.object({ action: z.literal("ARRIVE_NEXT_STOP") }),
+  z.object({
+    action: z.literal("CORRECT_ARRIVAL"),
+    stopId: uuidSchema,
+    expectedArrival: z.iso.datetime(),
+    reason: z.string().trim().min(10).max(300),
+    confirmed: z.literal(true),
+  }),
   z.object({ action: z.literal("DEPART_CURRENT_STOP") }),
   z.object({
     action: z.literal("SET_DELAY"),

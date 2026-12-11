@@ -12,6 +12,7 @@ export default function TripsTab({
   onEditTrip,
   onCancelTrip,
   onConfirmService,
+  onCorrectArrival,
 }: {
   isDriverPortal?: boolean;
   trips: any[];
@@ -19,6 +20,7 @@ export default function TripsTab({
   onOpenBulk?: (() => void) | null;
   onCreateBlock?: (() => void) | null;
   onEditTrip?: ((trip: any) => void) | null;
+  onCorrectArrival?: (tripId: string, stop: { id: string; stopName: string; actualArrival: string }) => void;
   onConfirmService?: (trip: any) => void;
   onCancelTrip?: ((trip: any) => void) | null;
 }) {
@@ -120,6 +122,11 @@ export default function TripsTab({
                       {trip.delayMinutes ? ` · expected +${trip.delayMinutes} min` : ""}
                     </span>
                     <div className="row-actions">
+                      {trip.status === "DEPARTED" && onCorrectArrival && trip.tripStops?.filter(
+                        (stop: { position: number; actualArrival?: string; actualDeparture?: string; passedAt?: string }) => stop.position > 0 && stop.actualArrival && !stop.actualDeparture && !stop.passedAt,
+                      ).slice(-1).map((stop: { id: string; stopName: string; actualArrival: string }) => (
+                        <button key={stop.id} type="button" className="btn-ghost" onClick={() => onCorrectArrival(trip.id, stop)}>Correct arrival</button>
+                      ))}
                       {trip.serviceState === "SERVICE_UNCONFIRMED" && onConfirmService && (
                         <button className="btn-ghost" onClick={() => onConfirmService(trip)}>Confirm service</button>
                       )}

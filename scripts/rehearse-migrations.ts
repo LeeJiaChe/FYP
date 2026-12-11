@@ -24,7 +24,7 @@ const preserved = `SELECT jsonb_build_object(
   'trip', (SELECT jsonb_agg(to_jsonb(t)-'serviceConfirmedFor'-'interruptedAt' ORDER BY id) FROM "Trip" t),
   'stops', (SELECT jsonb_agg(to_jsonb(s)-'boardingStartedAt' ORDER BY id) FROM "TripStop" s),
   'segments', (SELECT jsonb_agg(s ORDER BY id) FROM "TripSegment" s),
-  'booking', (SELECT jsonb_agg(to_jsonb(b)-'checkedInById'-'outcomeReason' ORDER BY id) FROM "Booking" b),
+  'booking', (SELECT jsonb_agg(to_jsonb(b)-'checkedInById'-'outcomeReason'-'identityCardVerifiedAt' ORDER BY id) FROM "Booking" b),
   'waitlist', (SELECT jsonb_agg(to_jsonb(w)-'promotedAt'-'outcomeReason' ORDER BY id) FROM "WaitlistEntry" w),
   'penalty', (SELECT jsonb_agg(p ORDER BY id) FROM "Penalty" p),
   'appeal', (SELECT jsonb_agg(a ORDER BY id) FROM "PenaltyAppeal" a),

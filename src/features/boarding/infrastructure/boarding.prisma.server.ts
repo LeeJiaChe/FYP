@@ -5,10 +5,12 @@ import { Prisma, type CheckInMethod } from "@prisma/client";
 import type { TripProgressInput } from "../contracts/boarding.schemas";
 import { earliestNormalDeparture, evaluateBoardingEligibility } from "../domain/boarding-policy";
 import { assertTripTransition, resolveDriverOperation } from "@/features/trips/public";
+import { promoteCompatibleWaitlistInTransaction } from "@/features/bookings/server";
 import { processNoShowsAtTripStopInTransaction } from "@/features/penalties/server";
-import type { ProductPolicy } from "@/shared/config/policies";
+import { productPolicy, type ProductPolicy } from "@/shared/config/policies";
 import { originServiceState, originRequestsSuspended } from "@/shared/domain/origin-service";
 import { findPassengerEntitlementConflict, lockPassengerRecords, lockTripPassengerRecords } from "@/shared/db/passenger-entitlement.server";
+import { reconcileCredit } from "@/shared/db/student-credit.server";
 import { lockScheduleKey } from "@/shared/db/schedule-lock.server";
 import { prisma } from "@/shared/db/prisma.server";
 import { deriveJourneySegments } from "@/shared/domain/journey-segments";
@@ -30,7 +32,8 @@ export type BoardingFailure =
   | "ALIGHTING_NOT_ALLOWED"
   | "ILLEGAL_TRIP_TRANSITION"
   | "DUTY_UNAVAILABLE"
-  | "EARLY_DEPARTURE";
+  | "EARLY_DEPARTURE"
+  | "UNSAFE_CORRECTION";
 
 export class BoardingPersistenceError extends Error {
   constructor(readonly code: BoardingFailure) {
@@ -68,7 +71,7 @@ async function authorizeOperator(
     }),
     transaction.trip.findUnique({
       where: { id: tripId },
-      select: { id: true, driverId: true, status: true, standingCapacity: true },
+      select: { id: true, busId: true, driverId: true, status: true, standingCapacity: true },
     }),
   ]);
   if (!liveActor || liveActor.disabledAt || (liveActor.role !== "DRIVER" && liveActor.role !== "ADMIN")) {
@@ -77,6 +80,13 @@ async function authorizeOperator(
   if (!trip) throw new BoardingPersistenceError("TRIP_NOT_FOUND");
   if (liveActor.role === "DRIVER" && trip.driverId !== liveActor.id) {
     throw new BoardingPersistenceError("UNASSIGNED_TRIP");
+  }
+  if (liveActor.role === "DRIVER" && (trip.status === "BOARDING" || trip.status === "DEPARTED")) {
+    const conflict = await transaction.trip.findFirst({ where: {
+      id: { not: tripId }, status: { in: ["BOARDING", "DEPARTED"] },
+      OR: [{ driverId: liveActor.id }, { busId: trip.busId }],
+    }, select: { id: true } });
+    if (conflict) throw new BoardingPersistenceError("DUTY_UNAVAILABLE");
   }
   return { actor: liveActor, trip };
 }
@@ -170,7 +180,7 @@ export async function boardReservedRecord(
 
     await transaction.booking.update({
       where: { id: booking.id },
-      data: { checkedInAt: now, checkInMethod: method, checkedInById: liveActor.id },
+      data: { checkedInAt: now, checkInMethod: method, checkedInById: liveActor.id, identityCardVerifiedAt: method === "MANUAL" ? now : null },
     });
     return {
       outcome: "BOARDED" as const,
@@ -321,6 +331,7 @@ export async function admitWalkInRecord(
       boardedAt: now,
       boardingMethod: method,
       boardedById: liveActor.id,
+      identityCardVerifiedAt: method === "MANUAL" ? now : null,
     };
     const journey = await transaction.walkInJourney.create({
       data: journeyData,
@@ -466,17 +477,18 @@ async function autoCompleteAtStop(
   return { reserved: reserved.count, walkIn: walkIn.count };
 }
 
-async function expireWaitlistAtBoarding(transaction: Transaction, tripId: string, tripStopId: string, policy: ProductPolicy) {
+async function expireWaitlistAtBoarding(transaction: Transaction, tripId: string, tripStopId: string, now: Date, policy: ProductPolicy) {
   await lockTripPassengerRecords(transaction, tripId);
   const entries = await transaction.waitlistEntry.findMany({
     where: { tripId, boardingTripStopId: tripStopId, status: "WAITING" },
-    include: { student: { select: { creditScore: true } }, boardingTripStop: true, dropOffTripStop: true },
+    include: { student: { select: { creditScore: true, disabledAt: true } }, boardingTripStop: true, dropOffTripStop: true },
   });
   for (const entry of entries) {
     const conflict = await findPassengerEntitlementConflict(transaction, entry.studentId, {
       tripId, start: entry.boardingTripStop.plannedDeparture, end: entry.dropOffTripStop.plannedArrival,
     });
-    const outcomeReason = entry.student.creditScore < policy.bookingRestrictionBelowCredit
+    const credit = await reconcileCredit(transaction, entry.studentId, now, policy);
+    const outcomeReason = entry.student.disabledAt ? "ACCOUNT_INACTIVE" : (credit?.creditScore ?? entry.student.creditScore) < policy.bookingRestrictionBelowCredit
       ? "CREDIT_RESTRICTED"
       : conflict ? "PASSENGER_ENTITLEMENT_CONFLICT" : "BOARDING_CAPACITY_CLOSED";
     await transaction.waitlistEntry.update({ where: { id: entry.id }, data: { status: "EXPIRED", outcomeReason } });
@@ -509,7 +521,7 @@ export async function reconcilePassengerRequestsRecord(now: Date, policy: Produc
       await lockTrip(transaction, candidate.tripId);
       const stop = await transaction.tripStop.findUniqueOrThrow({ where: { id: candidate.id } });
       const left = stop.actualDeparture || stop.passedAt;
-      if (stop.boardingStartedAt || left) await expireWaitlistAtBoarding(transaction, candidate.tripId, stop.id, policy);
+      if (stop.boardingStartedAt || left) await expireWaitlistAtBoarding(transaction, candidate.tripId, stop.id, now, policy);
       if (!left && (stop.actualArrival || now.getTime() - stop.plannedDeparture.getTime() < policy.walkInStaleAfterMs)) return;
       await transaction.walkInIntent.updateMany({ where: { boardingTripStopId: stop.id, status: "PENDING" },
         data: { status: "EXPIRED", outcomeReason: left ? "STOP_DEPARTED" : "STALE_SERVICE" },
@@ -547,6 +559,39 @@ export async function progressTripRecord(
     });
     if (!trip) throw new BoardingPersistenceError("TRIP_NOT_FOUND");
 
+    if (input.action === "CORRECT_ARRIVAL") {
+      if (liveActor.role !== "ADMIN") throw new BoardingPersistenceError("ACTOR_FORBIDDEN");
+      const stop = trip.tripStops.find(({ id }) => id === input.stopId);
+      const lastProgress = trip.tripStops.findLast(({ actualArrival, actualDeparture, passedAt }) => actualArrival || actualDeparture || passedAt);
+      if (input.confirmed !== true || input.reason.trim().length < 10 || trip.status !== "DEPARTED" || !stop ||
+          stop.id !== lastProgress?.id || stop.position === 0 || !stop.actualArrival || stop.actualDeparture || stop.passedAt ||
+          stop.actualArrival.getTime() !== new Date(input.expectedArrival).getTime()) {
+        throw new BoardingPersistenceError("UNSAFE_CORRECTION");
+      }
+      const stopId = stop.id;
+      const [reservation, standing, wait, intent] = await Promise.all([
+        transaction.booking.findFirst({ where: { tripId, OR: [
+          { boardingTripStopId: stopId, checkedInAt: { not: null } },
+          { dropOffTripStopId: stopId, actualAlightedAt: { not: null } },
+          { boardingTripStopId: stopId, penalties: { some: {} } },
+        ] }, select: { id: true } }),
+        transaction.walkInJourney.findFirst({ where: { tripId, OR: [
+          { boardingTripStopId: stopId }, { dropOffTripStopId: stopId, actualAlightedAt: { not: null } },
+        ] }, select: { id: true } }),
+        transaction.waitlistEntry.findFirst({ where: { tripId, boardingTripStopId: stopId, status: "EXPIRED" }, select: { id: true } }),
+        transaction.walkInIntent.findFirst({ where: { tripId, boardingTripStopId: stopId, issuedAt: { gte: stop.actualArrival } }, select: { id: true } }),
+      ]);
+      if (reservation || standing || wait || intent) throw new BoardingPersistenceError("UNSAFE_CORRECTION");
+      await transaction.tripStatusHistory.create({ data: {
+        tripId, affectedTripStopId: stopId, fromStatus: trip.status, toStatus: trip.status,
+        actorId: liveActor.id, reason: input.reason.trim(), occurredAt: now, operationalAction: "ARRIVAL_CORRECTED",
+        progressBefore: { actualArrival: stop.actualArrival.toISOString(), boardingStartedAt: stop.boardingStartedAt?.toISOString() ?? null },
+        progressAfter: { actualArrival: null, boardingStartedAt: null },
+      } });
+      await transaction.tripStop.update({ where: { id: stopId }, data: { actualArrival: null, boardingStartedAt: null } });
+      return { trip, currentTripStopId: null, autoAlighted: { reserved: 0, walkIn: 0 } };
+    }
+
     if (input.action === "CONFIRM_SERVICE") {
       if (liveActor.role !== "ADMIN") throw new BoardingPersistenceError("ACTOR_FORBIDDEN");
       const serviceTime = new Date(input.serviceTime);
@@ -559,6 +604,7 @@ export async function progressTripRecord(
         tripId, fromStatus: trip.status, toStatus: trip.status, actorId: liveActor.id, operationalAction: "SERVICE_CONFIRMED",
         reason: `Continuing service at ${serviceTime.toISOString()}: ${input.reason}`, occurredAt: now,
       } });
+      await promoteCompatibleWaitlistInTransaction(transaction, tripId, now, policy);
       return { trip: updated, autoAlighted: { reserved: 0, walkIn: 0 } };
     }
 
@@ -643,7 +689,7 @@ export async function progressTripRecord(
         where: { id: tripId },
         data: { status: "BOARDING" },
       });
-      await expireWaitlistAtBoarding(transaction, tripId, origin.id, policy);
+      await expireWaitlistAtBoarding(transaction, tripId, origin.id, now, policy);
       return { trip: updated, currentTripStopId: origin.id, autoAlighted: { reserved: 0, walkIn: 0 } };
     }
 
@@ -665,7 +711,7 @@ export async function progressTripRecord(
         where: { id: next.id },
         data: { actualArrival: now, boardingStartedAt: now },
       });
-      await expireWaitlistAtBoarding(transaction, tripId, next.id, policy);
+      await expireWaitlistAtBoarding(transaction, tripId, next.id, now, policy);
       return { trip, currentTripStopId: next.id, autoAlighted: { reserved: 0, walkIn: 0 } };
     }
 
@@ -778,7 +824,15 @@ export async function getDriverManifestRecord(
   now: Date,
 ) {
   return prisma.$transaction(async (transaction) => {
-    await authorizeOperator(transaction, actor, tripId);
+    const { actor: operator, trip: selected } = await authorizeOperator(transaction, actor, tripId);
+    if (operator.role === "DRIVER" && selected.status === "NOT_STARTED") {
+      const duties = await transaction.trip.findMany({ where: { driverId: operator.id, status: { in: ["NOT_STARTED", "BOARDING", "DEPARTED"] } } });
+      const duty = resolveDriverOperation({ driverId: operator.id, trips: duties, now, boardingOpenLeadMs: productPolicy.boardingOpenLeadMs });
+      if (duty.currentTrip?.id !== tripId) throw new BoardingPersistenceError("DUTY_UNAVAILABLE");
+    }
+    if (operator.role === "DRIVER" && (selected.status === "ARRIVED" || selected.status === "CANCELLED")) {
+      throw new BoardingPersistenceError("DUTY_UNAVAILABLE");
+    }
     const trip = await transaction.trip.findUnique({
       where: { id: tripId },
       include: {
@@ -802,7 +856,7 @@ export async function getDriverManifestRecord(
           },
         },
         walkInIntents: {
-          where: { status: "PENDING", expiresAt: { gt: now } },
+          where: { status: { in: ["PENDING", "REJECTED_FULL"] }, outcomeReason: null },
           include: {
             student: { select: { name: true, studentId: true } },
             boardingTripStop: { select: { id: true, stopName: true } },

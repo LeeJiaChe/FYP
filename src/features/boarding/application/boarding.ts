@@ -55,6 +55,8 @@ function translatePersistence(error: BoardingPersistenceError): never {
       throw conflict("Passenger is not at the planned drop-off stop");
     case "DUTY_UNAVAILABLE":
       throw conflict("The assigned duty is unavailable. Check staffing, active service and origin confirmation.");
+    case "UNSAFE_CORRECTION":
+      throw conflict("Arrival cannot be reversed. Progress changed or passenger records depend on this arrival. Use the penalty correction workflow when applicable.");
     case "EARLY_DEPARTURE":
       throw conflict("Wait until the scheduled departure and two minutes after boarding starts.");
     case "ILLEGAL_TRIP_TRANSITION":
@@ -130,6 +132,7 @@ export async function boardManually(
   clock: Clock = systemClock,
   policy: ProductPolicy = productPolicy,
 ) {
+  if (input.identityCardConfirmed !== true) throw validationError("Confirm that you visually checked the physical student card.");
   if (input.kind === "RESERVED") {
     return mapFailure(() =>
       boardReservedRecord(
@@ -328,6 +331,7 @@ export async function getDriverManifest(
       trip.id,
       currentStop?.id ?? null,
       now,
+      currentStop !== null,
     ).map((intent) => ({
       id: intent.id,
       passengerName: intent.student.name,
@@ -335,6 +339,7 @@ export async function getDriverManifest(
       boardingStop: intent.boardingTripStop.stopName,
       dropOffStop: intent.dropOffTripStop.stopName,
       issuedAt: intent.issuedAt,
+      status: intent.status,
     })),
   };
 }
