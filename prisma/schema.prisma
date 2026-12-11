@@ -105,6 +105,7 @@ enum NotificationType {
   APPEAL_RESOLVED
   TRIP_DELAYED
   WAITLIST_EXPIRED
+  CREDIT_RECOVERED
 }
 
 enum LocationSource {
@@ -125,6 +126,7 @@ model User {
   passwordHash             String?
   role                     UserRole
   creditScore              Int                       @default(100)
+  creditRecoveryCursor     DateTime?
   sessionVersion           Int                       @default(1)
   emailVerifiedAt          DateTime?
   studentIdentityAssurance StudentIdentityAssurance?
@@ -134,6 +136,7 @@ model User {
   driverTrips             Trip[]                   @relation("DriverTrips")
   bookings                Booking[]
   penalties               Penalty[]
+  creditAdjustments       CreditAdjustment[]
   appeals                 PenaltyAppeal[]
   reviewedAppeals         PenaltyAppeal[]          @relation("AdminReviewedAppeals")
   notifications           Notification[]
@@ -523,9 +526,24 @@ model TripStatusHistory {
   actor      User       @relation("TripStatusActor", fields: [actorId], references: [id], onDelete: Restrict)
   reason     String?
   occurredAt DateTime   @default(now())
+  operationalAction String?
 
   @@index([tripId, occurredAt])
   @@index([actorId, occurredAt])
+}
+
+model CreditAdjustment {
+  id          String   @id @default(uuid())
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  sourceKey   String   @unique
+  reason      String
+  points      Int
+  balance     Int
+  actorId     String?
+  occurredAt  DateTime
+
+  @@index([studentId, occurredAt])
 }
 
 model Penalty {

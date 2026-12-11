@@ -23,7 +23,9 @@ GRANT SELECT, INSERT, UPDATE ON TABLE
   public."Booking", public."WaitlistEntry", public."WalkInIntent",
   public."WalkInJourney", public."Penalty", public."PenaltyAppeal", public."Notification"
 TO fyp_app_runtime;
-GRANT SELECT, INSERT ON TABLE public."TripStatusHistory" TO fyp_app_runtime;
+GRANT SELECT, INSERT ON TABLE public."TripStatusHistory", public."CreditAdjustment" TO fyp_app_runtime;
+CREATE POLICY fyp_app_runtime_credit ON public."CreditAdjustment"
+  FOR ALL TO fyp_app_runtime USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, DELETE ON TABLE
   public."RouteStop", public."TripSegment", public."TripSeat", public."ReservedSeatSegment",
   public."StandingSegmentClaim", public."TripLocationSample"
