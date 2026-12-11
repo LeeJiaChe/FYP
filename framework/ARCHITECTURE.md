@@ -1,24 +1,6 @@
-# Architecture v2
+# Campus Shuttle Management System architecture
 
-Status: **Approved target; Phase 4 reserved journeys implemented incrementally**
-
-Decision date: 2026-08-14
-
-Phase 0 owner amendments and pre-Phase-1 operating decisions aligned: 2026-08-14
-
-Companion audit: [`ARCHITECTURE_AUDIT_2026-08-14.md`](./ARCHITECTURE_AUDIT_2026-08-14.md)
-
-Phase 2 evidence: [`PHASE_2_SHARED_FOUNDATION.md`](./PHASE_2_SHARED_FOUNDATION.md)
-
-Phase 3 evidence: [`PHASE_3_TOPOLOGY_AND_INVENTORY.md`](./PHASE_3_TOPOLOGY_AND_INVENTORY.md)
-
-Phase 4 evidence: [`PHASE_4_RESERVED_JOURNEYS.md`](./PHASE_4_RESERVED_JOURNEYS.md)
-
-This document is the normative architecture proposal for the TAR UMT Campus
-Shuttle Management System. `APP_SPECIFICATION.md` remains the product source of
-truth. Where that specification is ambiguous or internally inconsistent, the
-recorded decisions in the companion audit apply; new ambiguity must be resolved
-before silently inventing behavior.
+This document governs technical boundaries for the modular monolith. The [product contract](APP_SPECIFICATION.md) governs all business behavior including timing and state transitions. The [handoff](../docs/HANDOFF.md) records implementation status. Sections describing the original architecture layout and migration phases are retained as design context. The [historical audit](ARCHITECTURE_AUDIT_2026-08-14.md) documents earlier decisions.
 
 ## 1. Architecture decision
 
@@ -111,7 +93,6 @@ FYPBusSystem/
 ├── AGENTS.md
 ├── CLAUDE.md                        # compatibility pointer to AGENTS.md
 ├── README.md
-├── NOTES.md
 ├── package.json
 ├── package-lock.json
 ├── next.config.ts
@@ -443,50 +424,7 @@ errors are logged server-side with a correlation ID and return a generic message
 
 ## 8. State ownership and transitions
 
-No Route Handler may assign enum values directly without calling the owning
-domain transition policy.
-
-### Booking
-
-```text
-Booking:       CONFIRMED (checkedInAt null -> non-null) -> COMPLETED
-               CONFIRMED -> CANCELLED | NO_SHOW
-Waitlist:      WAITING -> PROMOTED | CANCELLED | EXPIRED
-WalkInIntent:  PENDING -> BOARDED | REJECTED_FULL | CANCELLED | EXPIRED
-WalkInJourney: BOARDED -> COMPLETED
-```
-
-An unsuccessful full-capacity Walk-in scan does not create a WalkInJourney or
-claims and marks that attempt `REJECTED_FULL`; a later attempt requires a new
-intent. Reserved and standing capacity use planned TripSegments; actual alighting
-is evidence and never rewrites the planned allocation.
-
-### Penalty and appeal
-
-```text
-Penalty: ACTIVE -> APPEALED -> OVERTURNED | UPHELD
-Appeal:  PENDING -> APPROVED | REJECTED
-```
-
-Credit restoration/deduction and booking restriction are calculated from the
-locked, current user record. A booking may produce at most one no-show penalty.
-
-### Trip
-
-The lifecycle is:
-
-```text
-NOT_STARTED -> BOARDING -> DEPARTED -> ARRIVED
-NOT_STARTED | BOARDING | DEPARTED -> CANCELLED
-```
-
-`ARRIVED` and `CANCELLED` are terminal and cannot be reversed. Delay is separate
-disruption metadata (`delayMinutes`, `delayReason`, and audit timestamps), never a
-lifecycle value. Admin emergency cancellation after departure must require a
-reason and append a minimal `TripStatusHistory` record when that feature is
-implemented. The transition matrix belongs in
-`features/trips/domain/trip-status.ts` and its unit tests, not UI button
-conditions.
+The application use case owns every consequential state change. Route handlers validate request shape and actor, and persistence commits state, audit and passenger outcomes together. Use the [product contract](APP_SPECIFICATION.md) for transition eligibility and terminal states. Tests verify state against the Prisma schema and committed migrations at the candidate SHA.
 
 ## 9. Architecture v2 data model proposal
 

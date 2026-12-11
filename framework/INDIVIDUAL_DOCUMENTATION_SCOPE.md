@@ -2,7 +2,7 @@
 
 **Status:** Canonical academic/documentation scope source of truth  
 **Date:** 2026-08-22  
-**Project:** TAR UMT Kuala Lumpur Campus Shuttle Management System  
+**Project:** Campus Shuttle Management System
 **Repository:** `LeeJiaChe/FYP`
 
 ## 1. Purpose and authority
@@ -17,11 +17,11 @@ Shared entities and interfaces may appear in both reports where needed to explai
 
 ### Canonical title
 
-**TAR UMT Kuala Lumpur Campus Shuttle Management System: Passenger Reservation and Boarding Management Module**
+**Passenger Reservation and Boarding Management System**
 
 ### Primary documentation scope
 
-- Student/passenger identity required for passenger flows: registration and login behavior, TAR UMT student-domain normalization and validation, and passenger authorization.
+- Student/passenger identity required for passenger flows: institutional sign-in and profile completion, configured student-domain normalization and validation, and passenger authorization.
 - Journey search: From, To, Date, Departure, and journey-specific availability.
 - Reserved booking: numbered reserved seats, TripSeat consumption, boarding/drop-off TripStop selection, journey-segment derivation, ReservedSeatSegment allocation, one-seat full-journey consistency, non-overlapping reuse, overlap prevention, booking history, and cancellation.
 - Waitlist: WaitlistEntry, journey-specific waiting and cancellation, oldest-compatible-first FIFO, retained priority for skipped incompatible entries, and promotion.
@@ -40,7 +40,7 @@ Recommended integration wording:
 
 ### Canonical title
 
-**TAR UMT Kuala Lumpur Campus Shuttle Management System: Fleet Operations and Live Tracking Module**
+**Fleet Operations and Live Tracking**
 
 ### Primary documentation scope
 

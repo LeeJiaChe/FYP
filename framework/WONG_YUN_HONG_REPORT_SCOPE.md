@@ -1,6 +1,6 @@
 # Wong Yun Hong — Individual Report Scope
 
-**Canonical title:** **TAR UMT Kuala Lumpur Campus Shuttle Management System: Fleet Operations and Live Tracking Module**
+**Canonical title:** **Fleet Operations and Live Tracking**
 
 This individual report focuses on the shared system's operational foundation: directional Stop/Route topology, Bus and Driver administration, conflict-safe Trip scheduling and immutable inventory, Trip progress, simulated GPS ingestion, authenticated realtime invalidation, and fleet monitoring. It supplies Trip, stop, capacity, inventory, progress, and location information to the passenger module; it does not describe a separate application.
 

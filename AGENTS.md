@@ -17,3 +17,9 @@ Before changing this project, read in order:
 Academic module boundaries do not split the application or establish sole coding
 ownership. Historical audits and migrations are evidence of earlier states, not
 current product requirements.
+
+Use `framework/DECISION_REGISTER.md` for decision rationale and open external facts,
+`docs/HANDOFF.md` for current implementation status, and `docs/DEVELOPMENT.md` for
+isolated verification commands. The docs inventory identifies historical and
+academic evidence. Preserve existing migrations and use the guarded disposable
+PostgreSQL runner. Shared rollout requires separate owner authorization.

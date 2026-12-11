@@ -1,14 +1,14 @@
 # Lee Jia Che — Individual Report Scope
 
-**Canonical title:** **TAR UMT Kuala Lumpur Campus Shuttle Management System: Passenger Reservation and Boarding Management Module**
+**Canonical title:** **Passenger Reservation and Boarding Management System**
 
 This individual report focuses on the passenger lifecycle within the shared Campus Shuttle Management System: identity for passenger access, journey search, segment-aware reservation and waitlisting, non-guaranteed walk-in admission, boarding/alighting, and no-show consequences. It consumes fleet-created Trip topology, inventory, capacity, and operational progress through shared integration contracts; it does not describe a separate application.
 
 ## Included scope
 
-- Student registration/login rules and passenger authorization.
+- Institutional Student sign-in and profile completion and passenger authorization.
 - From → To → Date → Departure search and journey-specific availability.
-- Booking, TripSeat selection, ReservedSeatSegment allocation/reuse, history, and cancellation.
+- Booking, automatic TripSeat assignment, ReservedSeatSegment allocation/reuse, history, and cancellation.
 - WaitlistEntry fairness, promotion, and cancellation.
 - WalkInIntent, Walk-in Pass, WalkInJourney, StandingSegmentClaim, and safe admission.
 - Reserved/Walk-in QR contracts, verification, manual fallback, check-in, manifest passenger details, and alighting.
