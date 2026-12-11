@@ -43,6 +43,7 @@ enum BookingStatus {
   CANCELLED
   COMPLETED
   NO_SHOW
+  INTERRUPTED
 }
 
 enum WaitlistStatus {
@@ -74,6 +75,7 @@ enum WalkInIntentStatus {
 enum WalkInJourneyStatus {
   BOARDED
   COMPLETED
+  INTERRUPTED
 }
 
 enum PenaltyStatus {
@@ -102,6 +104,7 @@ enum NotificationType {
   PENALTY_ISSUED
   APPEAL_RESOLVED
   TRIP_DELAYED
+  WAITLIST_EXPIRED
 }
 
 enum LocationSource {
@@ -278,6 +281,8 @@ model Trip {
   status               TripStatus    @default(NOT_STARTED)
   delayMinutes         Int           @default(0)
   delayReason          String?
+  serviceConfirmedFor  DateTime?
+  interruptedAt        DateTime?
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
@@ -317,6 +322,7 @@ model TripStop {
   plannedDeparture DateTime
   boardingDeadline DateTime
   actualArrival    DateTime?
+  boardingStartedAt DateTime?
   actualDeparture  DateTime?
   passedAt         DateTime?
 
@@ -381,6 +387,8 @@ model Booking {
   status             BookingStatus    @default(CONFIRMED)
   checkInMethod      CheckInMethod?
   checkedInAt        DateTime?
+  checkedInById      String?
+  outcomeReason      String?
   actualAlightedAt   DateTime?
   alightingMethod    AlightingMethod?
   createdAt          DateTime         @default(now())
@@ -428,6 +436,8 @@ model WaitlistEntry {
   queuedAt           DateTime       @default(now())
   status             WaitlistStatus @default(WAITING)
   promotedBookingId  String?
+  promotedAt         DateTime?
+  outcomeReason      String?
   promotedBooking    Booking?       @relation("WaitlistPromotion", fields: [tripId, promotedBookingId], references: [tripId, id], onDelete: Restrict)
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -450,6 +460,7 @@ model WalkInIntent {
   status             WalkInIntentStatus @default(PENDING)
   issuedAt           DateTime           @default(now())
   expiresAt          DateTime
+  outcomeReason      String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   journey            WalkInJourney?
@@ -473,6 +484,8 @@ model WalkInJourney {
   dropOffTripStop    TripStop               @relation("WalkInJourneyDropOffStop", fields: [tripId, dropOffTripStopId], references: [tripId, id], onDelete: Restrict)
   boardedAt          DateTime
   boardingMethod     CheckInMethod
+  boardedById        String?
+  outcomeReason      String?
   status             WalkInJourneyStatus    @default(BOARDED)
   actualAlightedAt   DateTime?
   alightingMethod    AlightingMethod?
