@@ -11,3 +11,5 @@ export {
   calculateTrafficImpactMinutes,
   parseGoogleDurationSeconds,
 } from "./domain/eta-policy";
+
+export { localStopEstimate, type LocalEtaStop } from "./domain/local-stop-estimate";

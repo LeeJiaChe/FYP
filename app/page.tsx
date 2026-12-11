@@ -19,6 +19,7 @@ export default async function HomePage() {
           <strong>Campus Shuttle</strong>
         </Link>
         <nav aria-label="Account">
+          <Link href="/stop-display" className="btn-ghost">Stop display</Link>
           <Link href="/login" className="btn-ghost">
             Sign in
           </Link>
