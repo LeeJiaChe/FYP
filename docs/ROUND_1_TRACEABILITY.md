@@ -17,3 +17,15 @@ The verified baseline is `88f579d`. The table records gaps to the v0.2 contract 
 | AT-12 | Socket.io publishes signed Trip-room invalidations. Authoritative persistence stays in Prisma. | Verify all lifecycle invalidations and reconnect recovery, including cancellation, credit and notification updates. |
 | AT-13–AT-15 | Track UI and deterministic Admin metrics exist, no public Virtual Stop Display. | Round 1 functional role walkthrough and durable lifecycle evidence. Round 2 adds stop display and expanded presentation. |
 | AT-16 | Nine forward migrations and guarded disposable runners; prior seven-migration shared baseline. | Rehearse clean, seven-migration and accepted-schema upgrade, preserve role/legacy/history values, verify exact candidate CI. |
+
+## Candidate evidence map
+
+| Acceptance | Candidate evidence |
+| --- | --- |
+| AT-01–AT-03 | Domain boundary tests for MYT opening, early/on-time/late dwell, and Driver duty. PostgreSQL integration covers two-resource activation races and Admin confirmation before actual departure. |
+| AT-04–AT-05 | PostgreSQL seat, adjacent reuse, active and historical claim protection and cross-Trip concurrent reservation. Cross-path contention is exercised by the original standing and cancellation suites. A dedicated three-way reservation/promotion/admission case remains review work. |
+| AT-06–AT-08 | PostgreSQL compatible promotion, late promotion outcome, standing constraints and signed credential authorization, plus browser queue/cancellation/QR/manual behavior. Dedicated retry and stale-expiry browser scenarios remain review work. |
+| AT-09–AT-10 | PostgreSQL compatible replacement, interrupted passenger journeys, recovery catch-up, concurrent appeal and audited correction. Formal operator fault scenarios beyond cancellation and credit correction remain review work. |
+| AT-11–AT-12 | Fixture and unit auth, actual trip-room Socket.io browser behavior, post-departure credit updates and reconnect checks. Personal inbox-wide realtime behavior and external sign-in remain unverified. |
+| AT-13–AT-15 | Separate browser role exploration and responsive suite. Public stop display and broader analytics presentation remain Round 2. |
+| AT-16 | PostgreSQL 17 clean installation, restored seven-to-nine-to-candidate upgrade, recorded conflict recovery and repeat deployment. The external review report records the exact candidate SHA and matching CI. |

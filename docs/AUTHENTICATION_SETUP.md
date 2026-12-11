@@ -7,6 +7,9 @@ Admin accounts continue to use an application email and password.
 
 ## Google Student sign-in
 
+Set `GOOGLE_STUDENT_EMAIL_DOMAIN` independently of `GOOGLE_STUDENT_HOSTED_DOMAIN` for the configured institution. The TAR UMT suffix in the example is the legacy demonstration context. Set the exact verified Workspace claim only after controlled operator validation. Password-based Student registration and email-verification endpoints require an independently verified disposable fixture.
+
+
 1. In Google Cloud Console, select or create the project used for this
    application.
 2. Configure the Google Auth Platform branding/audience settings appropriate
