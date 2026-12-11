@@ -111,7 +111,7 @@ export async function createWalkInIntentRecord(
         // Stop progress closes admission earlier. This bounded record expiry
         // tolerates operational delay without pretending the pass guarantees it.
         expiresAt: new Date(
-          boarding.plannedDeparture.getTime() + policy.walkInStaleAfterMs,
+          Math.max(boarding.plannedDeparture.getTime(), now.getTime()) + policy.walkInStaleAfterMs,
         ),
       },
     });

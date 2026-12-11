@@ -212,7 +212,7 @@ async function prepareManualWalkIn(
   }, data: { status: "CANCELLED", outcomeReason: "JOURNEY_REPLACED" } });
   const intent = await transaction.walkInIntent.create({ data: {
     tripId, studentId: student.id, boardingTripStopId: boarding.id, dropOffTripStopId: dropOff.id,
-    issuedAt: now, expiresAt: new Date(boarding.plannedDeparture.getTime() + policy.walkInStaleAfterMs),
+    issuedAt: now, expiresAt: new Date(Math.max(boarding.plannedDeparture.getTime(), now.getTime()) + policy.walkInStaleAfterMs),
   } });
   return intent.id;
 }
