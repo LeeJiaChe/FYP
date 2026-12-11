@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, describe, it } from "node:test";
 
 import {
+  cancelReservedBooking,
   createReservedBooking,
   joinJourneyWaitlist,
 } from "../../src/features/bookings/application/reservations";
@@ -10,6 +11,7 @@ import {
   processNoShowsAtTripStop,
   reconcileNoShows,
   resolvePenaltyAppeal,
+  correctNoShowPenalty,
   submitPenaltyAppeal,
 } from "../../src/features/penalties/application/penalties";
 import { isBookingRestricted } from "../../src/features/penalties/domain/credit-policy";
@@ -176,6 +178,7 @@ async function createNoShowPenalty(
 }
 
 after(async () => {
+  await prisma.creditAdjustment.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.notification.deleteMany({ where: { userId: { in: created.userIds } } });
   await prisma.penaltyAppeal.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.penalty.deleteMany({ where: { studentId: { in: created.userIds } } });
@@ -338,6 +341,7 @@ describe("Phase 6 PostgreSQL no-show reconciliation", () => {
       fixed(new Date(scenario.departure.getTime() - 45 * 60 * 1_000)),
     );
     await markStopDeparted(scenario, 0);
+    await prisma.trip.update({ where: { id: scenario.tripId }, data: { status: "DEPARTED" } });
     const result = await processNoShowsAtTripStop(
       scenario.tripId,
       scenario.stopIds[0]!,
@@ -496,4 +500,43 @@ describe("Phase 6 PostgreSQL penalty appeals", () => {
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: studentId } })).creditScore, 85);
     assert.equal((await prisma.penaltyAppeal.findUniqueOrThrow({ where: { id: appeal.id } })).status, "REJECTED");
   });
+});
+
+
+it("catches up credit recovery concurrently and records one audited penalty correction", async () => {
+  const scenario = await createScenario();
+  const studentId = await createUser("STUDENT", "Credit Recovery");
+  const adminId = await createUser("ADMIN", "Correction Operator");
+  const { penalty } = await createNoShowPenalty(studentId, scenario, 40);
+  const { reconcileCredit } = await import("../../src/shared/db/student-credit.server");
+  const { productPolicy } = await import("../../src/shared/config/policies");
+  const now = new Date(scenario.departure.getTime() + 3 * 86_400_000);
+  const results = await Promise.all([1, 2, 3].map(() => prisma.$transaction((tx) => reconcileCredit(tx, studentId, now, productPolicy))));
+  assert.ok(results.every((state) => state?.creditScore === 40));
+  assert.equal(await prisma.creditAdjustment.count({ where: { studentId, reason: "TIME_RECOVERY" } }), 1);
+  const corrected = await correctNoShowPenalty(adminActor(adminId), penalty.id, "Verified operator check-in error", fixed(now));
+  assert.equal(corrected.creditScore, 55);
+  await assert.rejects(correctNoShowPenalty(adminActor(adminId), penalty.id, "Repeated correction", fixed(now)));
+  assert.equal(await prisma.creditAdjustment.count({ where: { sourceKey: `restore:${penalty.id}` } }), 1);
+});
+
+
+it("waives a late promotion using the actual boarding-stop departure timestamp", async () => {
+  const scenario = await createScenario();
+  const holder = await createUser("STUDENT", "Late Promotion Holder");
+  const waiting = await createUser("STUDENT", "Late Promotion Passenger");
+  const reservation = await reserve(holder, scenario);
+  const laterJourney = { tripId: scenario.tripId, boardingTripStopId: scenario.stopIds[1]!, dropOffTripStopId: scenario.stopIds[2]! };
+  await joinJourneyWaitlist(studentActor(waiting), laterJourney, fixed(new Date(scenario.departure.getTime() - 60 * 60_000)));
+  await prisma.trip.update({ where: { id: scenario.tripId }, data: { status: "DEPARTED" } });
+  const promotedAt = new Date(scenario.departure.getTime() + 22 * 60_000);
+  const cancelled = await cancelReservedBooking(studentActor(holder), reservation.id, fixed(promotedAt));
+  assert.equal(cancelled.promoted.length, 1);
+  const actualDeparture = new Date(promotedAt.getTime() + 14 * 60_000);
+  await markStopDeparted(scenario, 1, actualDeparture);
+  await processNoShowsAtTripStop(scenario.tripId, scenario.stopIds[1]!, fixed(actualDeparture));
+  const booking = await prisma.booking.findUniqueOrThrow({ where: { id: cancelled.promoted[0]!.bookingId } });
+  assert.equal(booking.status, "NO_SHOW");
+  assert.equal(booking.outcomeReason, "LATE_PROMOTION_EXEMPT");
+  assert.equal(await prisma.penalty.count({ where: { bookingId: booking.id } }), 0);
 });

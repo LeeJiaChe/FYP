@@ -11,7 +11,7 @@ import {
 } from "../../../src/features/bookings/domain/reservation-policy";
 import { createProductPolicy } from "../../../src/shared/config/policies";
 
-const policy = createProductPolicy({ bookingOpenLeadMs: 1_000 });
+const policy = createProductPolicy();
 const departure = new Date(2_000);
 
 function eligibility(overrides: Partial<Parameters<typeof assertReservationEligibility>[0]> = {}) {
@@ -38,8 +38,12 @@ function assertPolicyCode(
 }
 
 describe("reserved booking operational timing and credit policy", () => {
-  it("rejects booking before the seven-day-derived opening boundary", () => {
-    assertPolicyCode(eligibility({ now: new Date(999) }), "TOO_EARLY");
+  it("rejects booking before the three-calendar-day MYT opening boundary", () => {
+    const planned = new Date("2026-09-10T16:05:00Z");
+    const before = new Date("2026-09-07T15:59:59.999Z");
+    const boundary = new Date("2026-09-07T16:00:00Z");
+    assertPolicyCode(eligibility({ boardingPlannedDeparture: planned, now: before }), "TOO_EARLY");
+    assert.doesNotThrow(() => assertReservationEligibility(eligibility({ boardingPlannedDeparture: planned, now: boundary }), policy));
   });
 
   it("allows booking after opening and before actual arrival", () => {
@@ -86,7 +90,7 @@ describe("reserved booking operational timing and credit policy", () => {
       boardingActualDeparture: null,
       boardingPassedAt: null,
       studentCredit: 100,
-      now: new Date("2026-09-10T00:59:58Z"),
+      now: new Date("2026-09-06T15:59:59.999Z"),
     };
     assert.equal(resolveStudentBookingEligibility({ ...base, tripStatus: "CANCELLED" }, policy).reason, "TRIP_CANCELLED");
     assert.equal(resolveStudentBookingEligibility({ ...base, tripStatus: "ARRIVED" }, policy).reason, "TRIP_COMPLETED");

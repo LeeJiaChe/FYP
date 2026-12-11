@@ -9,6 +9,7 @@ on:
       - architecture-v2
       - fix/recovery-r1-r3-core-stabilization
       - release/recovery-r4-r6-final-acceptance
+      - feature/core-system-v2
 
 permissions:
   contents: read
@@ -65,7 +66,7 @@ jobs:
       - run: npm run lint
       - run: npm run lint:recovery
       - name: Lint changed App Router entry points
-        run: npx --no-install eslint --max-warnings=0 'app/api/bookings/[id]/cancel/route.ts' app/driver/page.tsx app/login/page.tsx app/register/complete/page.tsx app/student/page.tsx
+        run: npx --no-install eslint --max-warnings=0 'app/api/bookings/[id]/cancel/route.ts' app/driver/page.tsx app/login/page.tsx app/register/complete/page.tsx app/student/page.tsx 'app/api/admin/students/[id]/status/route.ts' 'app/api/penalties/[id]/correction/route.ts' app/api/notifications/read-all/route.ts app/api/admin/cron/no-show/route.ts app/api/admin/buses/route.ts
       - name: TypeScript before Next.js type generation
         run: npx --no-install tsc --noEmit --incremental false
       - run: npm run typecheck

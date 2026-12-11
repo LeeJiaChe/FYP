@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("student core flow fits 320 px and keeps seat selection keyboard operable", async ({ page }) => {
+test("student core flow fits 320 px and keeps reservation confirmation keyboard operable", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill("student1@student.tarc.edu.my");
@@ -24,9 +24,9 @@ test("student core flow fits 320 px and keeps seat selection keyboard operable",
   await page.getByLabel("From").selectOption({ label: stops[0] });
   await page.getByRole("combobox", { name: /Where are you going/ }).selectOption({ label: stops.at(-1) });
   await page.getByLabel("Date").selectOption({ index: 1 });
-  const checkSeats = page.getByRole("button", { name: "Check seats" }).first();
+  const checkSeats = page.getByRole("button", { name: "Review journey" }).first();
   await checkSeats.click();
-  const dialog = page.getByRole("dialog", { name: "Choose your seat" });
+  const dialog = page.getByRole("dialog", { name: "Review your journey" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Close dialog" })).toBeFocused();
   await page.keyboard.press("Shift+Tab");

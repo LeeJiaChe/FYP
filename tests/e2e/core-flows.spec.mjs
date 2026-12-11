@@ -18,8 +18,8 @@ async function openJourney(page, routeName) {
   await page.getByRole("combobox", { name: /Where are you going/ }).selectOption({ label: stops.at(-1) });
   await page.getByLabel("Date").selectOption({ index: 1 });
   const departure = page.getByRole("article").filter({ hasText: routeName }).first();
-  await departure.getByRole("button", { name: "Check seats" }).click();
-  await expect(page.getByRole("dialog", { name: "Choose your seat" })).toBeVisible();
+  await departure.getByRole("button", { name: "Review journey" }).click();
+  await expect(page.getByRole("dialog", { name: "Review your journey" })).toBeVisible();
 }
 
 async function selectOptionContaining(select, text) {
@@ -76,9 +76,8 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   const page = await browser.newPage();
   await login(page, "student6@student.tarc.edu.my");
   await openJourney(page, "TAR UMT → Wangsa Maju Section 2");
-  await page.getByRole("button", { name: /Seat \d+, available/i }).first().click();
-  await expect(page.getByText("Seat selected. Your seat is guaranteed after booking confirmation.")).toBeVisible();
-  await page.getByRole("button", { name: "Confirm Reserved Seat" }).click();
+  await expect(page.getByText("A numbered seat will be assigned for your entire journey.")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm Reservation" }).click();
 
   await expect(page.getByText("Reserved · CONFIRMED")).toBeVisible();
   const bookingArticle = page.getByRole("article").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" });
@@ -121,9 +120,6 @@ test("student joins a deterministic full-journey waitlist through the UI", async
   await login(page, "student7@student.tarc.edu.my");
   await openJourney(page, "TAR UMT → PV10/PV12/PV13 corridor");
   await expect(page.getByText("No single seat is free across this complete journey.")).toBeVisible();
-  const seatMap = page.getByRole("group", { name: "Shuttle seat map" });
-  await expect(seatMap.getByRole("button", { name: "Seat 1, Reserved" })).toBeDisabled();
-  await expect(seatMap.getByRole("button", { name: /Seat \d+, Available/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Join Waitlist" }).click();
   await expect(page.getByText("Waitlist · WAITING")).toBeVisible();
   await expect(page.getByRole("article").filter({ hasText: "TAR UMT → PV10/PV12/PV13 corridor" })).toBeVisible();

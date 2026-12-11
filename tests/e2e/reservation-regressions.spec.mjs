@@ -110,7 +110,7 @@ test("cancellation promotes a waiting student and updates the next student's ran
   await expect(secondPage.getByText("Queue position: #2 for this trip")).toBeVisible();
   await expect(secondPage.getByText(/earliest request they can serve for the complete journey/)).toBeVisible();
 
-  await holderPage.getByRole("button", { name: "Cancel", exact: true }).click();
+  await holderPage.getByRole("article").filter({ hasText: trip.routeName }).getByRole("button", { name: "Cancel", exact: true }).click();
   await holderPage.getByRole("button", { name: "Yes, Cancel Booking" }).click();
   await expect(holderPage.getByText("Reserved · CANCELLED")).toBeVisible();
   await expect(firstPage.getByText("Waitlist · PROMOTED")).toBeVisible();
@@ -122,7 +122,7 @@ test("cancellation promotes a waiting student and updates the next student's ran
 
 test("a post-midnight intermediate departure is discoverable and uses MYT in the seat dialog", async ({ session, baseURL }) => {
   const admin = await session("admin1@admin.tarc.edu.my", "admin1");
-  const day = new Date(Date.now() + 4 * 24 * 3600_000).toISOString().slice(0, 10);
+  const day = new Date(Date.now() + (24 + 8) * 3600_000).toISOString().slice(0, 10);
   const laterDay = new Date(Date.parse(day) + 24 * 3600_000).toISOString().slice(0, 10);
   const trip = await schedule(admin, baseURL, "MIDNIGHT", `${day}T23:58:00+08:00`);
   const boardingStop = trip.tripStops[1];
@@ -139,23 +139,24 @@ test("a post-midnight intermediate departure is discoverable and uses MYT in the
     await page.getByLabel("Date").selectOption(laterDay);
     const departure = page.getByRole("article").filter({ hasText: trip.plateNumber });
     await expect(departure.locator("time")).toHaveText(expected.slice(11, 16));
-    await departure.getByRole("button", { name: "Check seats" }).click();
-    const modal = page.getByRole("dialog", { name: "Choose your seat" });
+    await departure.getByRole("button", { name: "Review journey" }).click();
+    const modal = page.getByRole("dialog", { name: "Review your journey" });
     await expect(modal).toContainText(`${expected.slice(11, 16)} MYT`);
-    await expect(modal.getByRole("button", { name: "Seat 1, Available" })).toBeEnabled();
+    await expect(modal.getByRole("button", { name: "Confirm Reservation" })).toBeEnabled();
     expect(problems).toEqual([]);
   }
 });
 
 test("a driver's stop departure refreshes the affected student's credit and penalty in place", async ({ session, baseURL }) => {
+  test.setTimeout(170_000);
   const admin = await session("admin1@admin.tarc.edu.my", "admin1");
-  const student = await session(studentEmail(6));
+  const student = await session(studentEmail(7));
   const driverEmail = "e2e-credit-driver@tarumt.edu.my";
   const password = "FixtureOnly123!";
   const { driver } = await createRecord(admin, baseURL, "/api/admin/drivers", {
     name: "[E2E_TEST] Credit Driver", email: driverEmail, password,
   });
-  const trip = await schedule(admin, baseURL, "CREDIT", new Date(Date.now() + 10 * 60_000).toISOString(), driver.id);
+  const trip = await schedule(admin, baseURL, "CREDIT", new Date(Date.now() + 25_000).toISOString(), driver.id);
   await reserve(student, baseURL, trip);
 
   const driverContext = await session(driverEmail, password);
@@ -165,7 +166,10 @@ test("a driver's stop departure refreshes the affected student's credit and pena
   await expect(studentPage.getByText(/^100\s*\/100$/)).toBeVisible();
   await driverPage.goto("/driver");
   await driverPage.getByRole("button", { name: /^Start boarding\b/ }).click();
-  await driverPage.getByRole("button", { name: "Depart stop", exact: true }).click();
+  const depart = driverPage.getByRole("button", { name: "Depart stop", exact: true });
+  await expect(depart).toBeDisabled();
+  await expect(depart).toBeEnabled({ timeout: 135_000 });
+  await depart.click();
   await driverPage.getByRole("button", { name: "Confirm progress" }).click();
   await expect(studentPage.getByText(/^85\s*\/100$/)).toBeVisible();
   await expect(studentPage.getByText("-15 pts", { exact: true })).toBeVisible();

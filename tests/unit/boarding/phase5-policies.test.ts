@@ -6,6 +6,7 @@ import {
   shouldAutoCompleteAtPlannedStop,
 } from "../../../src/features/boarding/domain/alighting-policy";
 import {
+  earliestNormalDeparture,
   evaluateBoardingEligibility,
   isWalkInIssuanceEligible,
 } from "../../../src/features/boarding/domain/boarding-policy";
@@ -50,31 +51,15 @@ describe("Phase 5 pass contracts", () => {
 });
 
 describe("Phase 5 boarding timing and progress", () => {
-  it("opens normally 15 minutes before the planned stop departure", () => {
-    const stop = {
-      plannedDeparture: departure,
-      actualArrival: new Date("2026-08-15T03:45:00.000Z"),
-      actualDeparture: null,
-      passedAt: null,
-    };
-    assert.deepEqual(
-      evaluateBoardingEligibility(
-        new Date("2026-08-15T03:44:59.999Z"),
-        "BOARDING",
-        stop,
-        policy,
-      ),
-      { allowed: false, reason: "TOO_EARLY" },
-    );
-    assert.deepEqual(
-      evaluateBoardingEligibility(
-        new Date("2026-08-15T03:45:00.000Z"),
-        "BOARDING",
-        stop,
-        policy,
-      ),
-      { allowed: true, delayedWindow: false },
-    );
+  it("accepts intermediate boarding immediately on early operational arrival", () => {
+    const earlyArrival = new Date("2026-08-15T03:40:00Z");
+    const early = { plannedDeparture: departure, actualArrival: earlyArrival, actualDeparture: null, passedAt: null };
+    assert.deepEqual(evaluateBoardingEligibility(earlyArrival, "DEPARTED", early), { allowed: true, delayedWindow: false });
+    assert.equal(earliestNormalDeparture(early, policy)?.toISOString(), departure.toISOString());
+    const onTime = { ...early, actualArrival: departure };
+    assert.equal(earliestNormalDeparture(onTime, policy)?.toISOString(), "2026-08-15T04:02:00.000Z");
+    const late = { ...early, actualArrival: new Date("2026-08-15T04:20:00Z") };
+    assert.equal(earliestNormalDeparture(late, policy)?.toISOString(), "2026-08-15T04:22:00.000Z");
   });
 
   it("extends late boarding only while the stop is actually arrived and not left", () => {
@@ -89,7 +74,6 @@ describe("Phase 5 boarding timing and progress", () => {
           actualDeparture: null,
           passedAt: null,
         },
-        policy,
       ),
       { allowed: true, delayedWindow: true },
     );
@@ -103,13 +87,12 @@ describe("Phase 5 boarding timing and progress", () => {
           actualDeparture: late,
           passedAt: late,
         },
-        policy,
       ),
       { allowed: false, reason: "STOP_LEFT" },
     );
   });
 
-  it("issues walk-in intent only in the upcoming window or a durable delay", () => {
+  it("issues walk-in intent on the MYT service date or during a delayed active service", () => {
     const scheduledStop = {
       plannedDeparture: departure,
       actualArrival: null,
@@ -132,7 +115,7 @@ describe("Phase 5 boarding timing and progress", () => {
         scheduledStop,
         policy,
       ),
-      false,
+      true,
     );
     assert.equal(
       isWalkInIssuanceEligible(

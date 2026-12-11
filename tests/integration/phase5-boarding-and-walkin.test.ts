@@ -192,6 +192,7 @@ function requireWalkInBoarded(
 }
 
 after(async () => {
+  await prisma.creditAdjustment.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.notification.deleteMany({ where: { userId: { in: created.userIds } } });
   await prisma.penaltyAppeal.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.penalty.deleteMany({ where: { studentId: { in: created.userIds } } });
@@ -510,7 +511,7 @@ describe("Phase 5 alighting and Trip progress", () => {
     await progressTrip(driverActor(scenario.driverId), scenario.tripId, { action: "DEPART_CURRENT_STOP" }, fixed(scenario.departure));
     const atB = new Date(scenario.departure.getTime() + 10 * 60 * 1_000);
     await progressTrip(driverActor(scenario.driverId), scenario.tripId, { action: "ARRIVE_NEXT_STOP" }, fixed(atB));
-    const result = await progressTrip(driverActor(scenario.driverId), scenario.tripId, { action: "DEPART_CURRENT_STOP" }, fixed(new Date(atB.getTime() + 60_000)));
+    const result = await progressTrip(driverActor(scenario.driverId), scenario.tripId, { action: "DEPART_CURRENT_STOP" }, fixed(new Date(atB.getTime() + 120_000)));
     assert.deepEqual(result.autoAlighted, { reserved: 1, walkIn: 1 });
     assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).alightingMethod, "AUTO_PLANNED_STOP");
     assert.equal((await prisma.walkInJourney.findUniqueOrThrow({ where: { id: admitted.walkInJourneyId! } })).alightingMethod, "AUTO_PLANNED_STOP");
@@ -540,7 +541,7 @@ describe("Phase 5 alighting and Trip progress", () => {
     for (let position = 1; position <= 2; position += 1) {
       const time = new Date(arrived.departure.getTime() + position * 10 * 60 * 1_000);
       await progressTrip(driverActor(arrived.driverId), arrived.tripId, { action: "ARRIVE_NEXT_STOP" }, fixed(time));
-      await progressTrip(driverActor(arrived.driverId), arrived.tripId, { action: "DEPART_CURRENT_STOP" }, fixed(new Date(time.getTime() + 1_000)));
+      await progressTrip(driverActor(arrived.driverId), arrived.tripId, { action: "DEPART_CURRENT_STOP" }, fixed(new Date(time.getTime() + 120_000)));
     }
     await assert.rejects(
       cancelTrip({ userId: adminId, role: "ADMIN" }, arrived.tripId, { reason: "Too late" }, fixed(new Date(arrived.departure.getTime() + 30 * 60 * 1_000))),
@@ -554,4 +555,30 @@ describe("Phase 5 alighting and Trip progress", () => {
       (error) => error instanceof ApplicationError && error.code === "CONFLICT",
     );
   });
+});
+
+it("interrupts boarded Reserved and Walk-in journeys without penalizing absent passengers", async () => {
+  const scenario = await createScenario();
+  const [reserved, standing, waiting, admin] = await Promise.all([
+    createUser("STUDENT", "Interrupted Reserved"), createUser("STUDENT", "Interrupted Standing"),
+    createUser("STUDENT", "Interrupted Pending"), createUser("ADMIN", "Interruption Operator"),
+  ]);
+  const booking = await reserve(reserved, scenario);
+  const pending = await createIntent(waiting, scenario, 1, 2);
+  const start = await startBoarding(scenario);
+  await boardManually(driverActor(scenario.driverId), scenario.tripId, { kind: "RESERVED", bookingId: booking.id }, fixed(start));
+  const card = await prisma.user.findUniqueOrThrow({ where: { id: standing } });
+  const admitted = requireWalkInBoarded(await boardManually(driverActor(scenario.driverId), scenario.tripId, {
+    kind: "WALK_IN_CARD", studentId: card.studentId!, dropOffTripStopId: scenario.stopIds[2]!, identityCardConfirmed: true,
+  }, fixed(start)));
+  await cancelTrip({ userId: admin, role: "ADMIN" }, scenario.tripId, { reason: "Vehicle cannot continue" }, fixed(start));
+  const reservedAfter = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+  const standingAfter = await prisma.walkInJourney.findUniqueOrThrow({ where: { id: admitted.walkInJourneyId! } });
+  assert.equal(reservedAfter.status, "INTERRUPTED");
+  assert.equal(standingAfter.status, "INTERRUPTED");
+  assert.equal(reservedAfter.actualAlightedAt, null);
+  assert.equal(standingAfter.actualAlightedAt, null);
+  assert.equal((await prisma.walkInIntent.findUniqueOrThrow({ where: { id: pending.id } })).outcomeReason, "SERVICE_INTERRUPTED");
+  assert.equal(await prisma.penalty.count({ where: { booking: { tripId: scenario.tripId } } }), 0);
+  assert.equal(await prisma.notification.count({ where: { deduplicationKey: { startsWith: `trip-cancelled:${scenario.tripId}:` } } }), 3);
 });

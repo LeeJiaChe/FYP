@@ -452,18 +452,14 @@ describe("Phase 4 PostgreSQL reserved journey allocation", () => {
     );
   });
 
-  it("allows delayed reservation after planned departure before actual arrival", async () => {
-    const scenario = await createScenario(1);
+  it("suspends an overdue unconfirmed origin without cancelling existing reservations", async () => {
+    const scenario = await createScenario(2);
     const student = await createStudent("Delayed Reservation");
-    const booking = await reserveAt(
-      student,
-      scenario,
-      0,
-      0,
-      2,
-      new Date(scenario.departure.getTime() + 45 * 60 * 1_000),
-    );
-    assert.equal(booking.status, "CONFIRMED");
+    await reserve(student, scenario, 0, 0, 2);
+    const another = await createStudent("Unconfirmed Request");
+    const now = new Date(scenario.departure.getTime() + 30 * 60_000);
+    await assert.rejects(reserveAt(another, scenario, 1, 0, 2, now), (error: unknown) => error instanceof ApplicationError && error.code === "CONFLICT");
+    assert.equal(await prisma.booking.count({ where: { tripId: scenario.tripId, status: "CONFIRMED" } }), 1);
   });
 
   it("allows a future intermediate-stop reservation after an earlier departure", async () => {
@@ -528,13 +524,13 @@ describe("Phase 4 PostgreSQL reserved journey allocation", () => {
     );
   });
 
-  it("rejects cancellation after actual arrival", async () => {
+  it("rejects cancellation after operational boarding starts", async () => {
     const scenario = await createScenario(1);
     const student = await createStudent("Arrived Stop Cancellation");
     const booking = await reserve(student, scenario, 0, 0, 2);
     await prisma.tripStop.update({
       where: { id: scenario.stopIds[0]! },
-      data: { actualArrival: scenario.departure },
+      data: { actualArrival: scenario.departure, boardingStartedAt: scenario.departure },
     });
     await assert.rejects(
       cancelReservedBooking(
@@ -574,4 +570,30 @@ describe("Phase 4 PostgreSQL reserved journey allocation", () => {
       "WAITING",
     );
   });
+});
+
+it("assigns the last full-journey seat automatically and permits adjacent reuse", async () => {
+  const scenario = await createScenario(1);
+  const [first, second, adjacent] = await Promise.all([createStudent("Auto First"), createStudent("Auto Second"), createStudent("Auto Adjacent")]);
+  const now = clock(new Date(scenario.departure.getTime() - 60 * 60_000));
+  const firstSegment = { tripId: scenario.tripId, boardingTripStopId: scenario.stopIds[0]!, dropOffTripStopId: scenario.stopIds[1]! };
+  const results = await Promise.allSettled([first, second].map((student) => createReservedBooking(actor(student), firstSegment, now)));
+  assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1);
+  const booking = await createReservedBooking(actor(adjacent), { ...firstSegment, boardingTripStopId: scenario.stopIds[1]!, dropOffTripStopId: scenario.stopIds[2]! }, now);
+  assert.equal(booking.seatNumber, 1);
+  assert.equal(await prisma.reservedSeatSegment.count({ where: { tripId: scenario.tripId } }), 2);
+});
+
+it("serializes overlapping planned entitlements for one Student across separate Trips", async () => {
+  const first = await createScenario(1);
+  const second = await createScenario(1);
+  const student = await createStudent("Overlap Race");
+  const now = clock(new Date(first.departure.getTime() - 60 * 60_000));
+  const results = await Promise.allSettled([first, second].map((scenario) => createReservedBooking(actor(student), {
+    tripId: scenario.tripId, boardingTripStopId: scenario.stopIds[0]!, dropOffTripStopId: scenario.stopIds[2]!,
+  }, now)));
+  assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1);
+  const loser = results.find((result) => result.status === "rejected");
+  assert.match(loser?.reason.message, /overlaps another confirmed planned journey/);
+  assert.equal(await prisma.booking.count({ where: { studentId: student, status: "CONFIRMED" } }), 1);
 });

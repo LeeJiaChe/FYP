@@ -19,13 +19,13 @@ const runtimeGrants = readFileSync("prisma/operations/provision-runtime-grants.s
 const protection = `SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace
   AND relname IN ('EmailVerificationToken', 'PasswordResetToken', 'ExternalAuthIdentity') AND relrowsecurity`;
 const preserved = `SELECT jsonb_build_object(
-  'users', (SELECT jsonb_agg(to_jsonb(u)-'emailVerifiedAt'-'studentIdentityAssurance' ORDER BY id) FROM "User" u),
+  'users', (SELECT jsonb_agg(to_jsonb(u)-'emailVerifiedAt'-'studentIdentityAssurance'-'creditRecoveryCursor'-'disabledAt'-'accountStatusChangedById'-'accountStatusChangedAt'-'accountStatusReason' ORDER BY id) FROM "User" u),
   'notice', (SELECT jsonb_agg(to_jsonb(n)-'contextPath' ORDER BY id) FROM "Notification" n),
-  'trip', (SELECT jsonb_agg(t ORDER BY id) FROM "Trip" t),
-  'stops', (SELECT jsonb_agg(s ORDER BY id) FROM "TripStop" s),
+  'trip', (SELECT jsonb_agg(to_jsonb(t)-'serviceConfirmedFor'-'interruptedAt' ORDER BY id) FROM "Trip" t),
+  'stops', (SELECT jsonb_agg(to_jsonb(s)-'boardingStartedAt' ORDER BY id) FROM "TripStop" s),
   'segments', (SELECT jsonb_agg(s ORDER BY id) FROM "TripSegment" s),
-  'booking', (SELECT jsonb_agg(b ORDER BY id) FROM "Booking" b),
-  'waitlist', (SELECT jsonb_agg(w ORDER BY id) FROM "WaitlistEntry" w),
+  'booking', (SELECT jsonb_agg(to_jsonb(b)-'checkedInById'-'outcomeReason' ORDER BY id) FROM "Booking" b),
+  'waitlist', (SELECT jsonb_agg(to_jsonb(w)-'promotedAt'-'outcomeReason' ORDER BY id) FROM "WaitlistEntry" w),
   'penalty', (SELECT jsonb_agg(p ORDER BY id) FROM "Penalty" p),
   'appeal', (SELECT jsonb_agg(a ORDER BY id) FROM "PenaltyAppeal" a),
   'routes', (SELECT jsonb_agg(r ORDER BY id) FROM "Route" r),
@@ -117,10 +117,26 @@ async function checkUpgradeRuntime() {
   }
 }
 
+function deployThrough(environment: NodeJS.ProcessEnv, count: number) {
+  const staging = mkdtempSync("/tmp/fyp-migration-stage-");
+  try {
+    mkdirSync(path.join(staging, "migrations"));
+    cpSync("prisma/schema.prisma", path.join(staging, "schema.prisma"));
+    cpSync("prisma/migrations/migration_lock.toml", path.join(staging, "migrations", "migration_lock.toml"));
+    for (const name of migrations.slice(0, count)) {
+      cpSync(path.join("prisma/migrations", name), path.join(staging, "migrations", name), { recursive: true });
+    }
+    runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy", "--schema", path.join(staging, "schema.prisma")], environment);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
 async function rehearse() {
   await withDisposablePostgres(async ({ version, environment, sql, dumpPublic }) => {
     if (process.env.FYP_REQUIRE_POSTGRES_17 === "true") assert.match(version, /^17\./);
-    assert.equal(migrations.length, 9);
+    const targetCount = migrations.length;
+    assert.ok(targetCount > 9);
     const clean = environment();
     await verifyTestDatabaseEnvironment(clean);
     runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy"], clean);
@@ -135,8 +151,8 @@ async function rehearse() {
     assert.equal(sql('SELECT count(*) FROM "Route"'), "10");
     assert.equal(sql('SELECT count(*) FROM "Trip"'), "13");
     assert.equal(sql(protection), "3");
-    assert.equal(sql(history), "9");
-    assert.equal(sql(completedChecksums), expectedChecksums(9));
+    assert.equal(sql(history), String(targetCount));
+    assert.equal(sql(completedChecksums), expectedChecksums(targetCount));
     sql(reconciliation);
     const fixtureState = `SELECT md5(jsonb_build_array(
       (SELECT jsonb_agg(t ORDER BY id) FROM "Trip" t),
@@ -152,22 +168,11 @@ async function rehearse() {
     assert.equal(sql(fixtureState), seeded);
     sql('ALTER TABLE "Bus" DROP CONSTRAINT fixture_reject_seed');
     console.log("Forced fixture insert failure rolled back the seed transaction and preserved committed fixture rows.");
-    console.log("Clean installation: 9 migrations, documented schema representation differences, 10 Routes, 13 Trips, 3 identity tables with RLS.");
+    console.log(`Clean installation: ${targetCount} migrations, documented schema representation differences, 10 Routes, 13 Trips, 3 identity tables with RLS.`);
 
     const upgrade = environment(UPGRADE_DATABASE);
     await verifyTestDatabaseEnvironment(upgrade, UPGRADE_DATABASE);
-    const staging = mkdtempSync("/tmp/fyp-migration-stage-");
-    try {
-      mkdirSync(path.join(staging, "migrations"));
-      cpSync("prisma/schema.prisma", path.join(staging, "schema.prisma"));
-      cpSync("prisma/migrations/migration_lock.toml", path.join(staging, "migrations", "migration_lock.toml"));
-      for (const name of migrations.slice(0, 7)) {
-        cpSync(path.join("prisma/migrations", name), path.join(staging, "migrations", name), { recursive: true });
-      }
-      runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy", "--schema", path.join(staging, "schema.prisma")], upgrade);
-    } finally {
-      rmSync(staging, { recursive: true, force: true });
-    }
+    deployThrough(upgrade, 7);
     const query = (sqlText: string) => sql(sqlText, UPGRADE_DATABASE);
     assert.equal(query(history), "7");
     assert.equal(query(completedChecksums), expectedChecksums(7));
@@ -180,11 +185,14 @@ async function rehearse() {
     assert.equal(sql(completedChecksums, RESTORE_DATABASE), expectedChecksums(7));
     assert.equal(sql(preserved, RESTORE_DATABASE), before);
     assert.equal(sql(legacyConstraints, RESTORE_DATABASE), constraints);
+    deployThrough(restore, 9);
+    assert.equal(sql(history, RESTORE_DATABASE), "9");
+    assert.equal(sql(completedChecksums, RESTORE_DATABASE), expectedChecksums(9));
     runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy"], restore);
     sql(reconciliation, RESTORE_DATABASE);
-    assert.equal(sql(completedChecksums, RESTORE_DATABASE), expectedChecksums(9));
+    assert.equal(sql(completedChecksums, RESTORE_DATABASE), expectedChecksums(targetCount));
     assert.equal(sql(preserved, RESTORE_DATABASE), before);
-    console.log("Synthetic seven-migration dump restored and upgraded in a separate verified database.");
+    console.log("Synthetic seven-migration dump restored, upgraded to the accepted nine-migration schema and then to this candidate.");
     // Deliberately fail late in the first pending migration on this disposable target.
     query('CREATE TABLE "PasswordResetToken" (fixture_conflict integer)');
     const forcedFailure = spawnSync(process.execPath, [prismaCli, "migrate", "deploy"], {
@@ -201,7 +209,7 @@ async function rehearse() {
     console.log("Synthetic late DDL conflict rolled back without modifying baseline data. Recovered the local migration history.");
     runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy"], upgrade);
     assert.equal(query(preserved), before);
-    assert.equal(query(history), "9");
+    assert.equal(query(history), String(targetCount));
     assert.equal(query(protection), "3");
     assert.equal(query(`SELECT count(*) FROM "User" WHERE
       (role = 'STUDENT' AND "studentIdentityAssurance" = 'LEGACY_PROTOTYPE' AND "emailVerifiedAt" IS NULL)
@@ -216,10 +224,10 @@ async function rehearse() {
     assert.equal(withoutLegacy.trim(), cleanDiff.trim());
     runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy"], upgrade);
     assert.equal(query(preserved), before);
-    assert.equal(query(history), "9");
+    assert.equal(query(history), String(targetCount));
     runFixtureCommand(process.execPath, [prismaCli, "migrate", "status"], upgrade);
 
-    assert.equal(query(completedChecksums), expectedChecksums(9));
+    assert.equal(query(completedChecksums), expectedChecksums(targetCount));
     query(reconciliation);
     query(reconciliation);
     assert.equal(query(legacyConstraints), constraints);
@@ -245,7 +253,7 @@ async function rehearse() {
     assert.equal(query('SELECT count(*) FROM "Route" WHERE "defaultDriverId" IS NULL'), "1");
     assert.equal(query('SELECT count(*) FROM "Route" WHERE "defaultDriverId" IS NOT NULL'), "10");
     assert.equal(query('SELECT count(*) FROM "Bus" WHERE assigned_driver_id IS NOT NULL'), "1");
-    console.log("Upgrade: 7 → 9, repeat deploy was a no-op, historical rows and both legacy values preserved; old Route constraint no longer blocks a new Trip-authority route.");
+    console.log(`Upgrade: 7 → ${targetCount}, repeat deploy was a no-op, historical rows and both legacy values preserved; old Route constraint no longer blocks a new Trip-authority route.`);
   });
 }
 

@@ -142,6 +142,7 @@ async function withScheduleBarrier(key: string, work: (pid: number) => Promise<v
 }
 
 after(async () => {
+  await prisma.creditAdjustment.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.notification.deleteMany({ where: { userId: { in: created.userIds } } });
   await prisma.penaltyAppeal.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.penalty.deleteMany({ where: { studentId: { in: created.userIds } } });
@@ -408,7 +409,8 @@ describe("Phase 7 PostgreSQL fleet and scheduling", () => {
     await prisma.waitlistEntry.create({ data: { studentId: studentB.id, tripId: trip.id, boardingTripStopId: trip.tripStops[0]!.id, dropOffTripStopId: trip.tripStops[2]!.id } });
     await prisma.walkInIntent.create({ data: { studentId: studentC.id, tripId: trip.id, boardingTripStopId: trip.tripStops[0]!.id, dropOffTripStopId: trip.tripStops[1]!.id, expiresAt: value.departure } });
 
-    await updateBus({ userId: value.admin.id, role: "ADMIN" }, { id: value.bus.id, status: "MAINTENANCE" });
+    await assert.rejects(updateBus({ userId: value.admin.id, role: "ADMIN" }, { id: value.bus.id, status: "MAINTENANCE" }), /Review or reassign/);
+    await updateBus({ userId: value.admin.id, role: "ADMIN" }, { id: value.bus.id, status: "MAINTENANCE", confirmedTripIds: [trip.id] });
     assert.equal((await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).status, "CANCELLED");
     assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status, "CANCELLED");
     assert.equal(await prisma.reservedSeatSegment.count({ where: { bookingId: booking.id } }), 0);
@@ -678,7 +680,7 @@ describe("Phase 7 PostgreSQL fleet and scheduling", () => {
 });
 
 describe("schedule and passenger concurrency on PostgreSQL", () => {
-  for (const mutation of ["reservation", "walk-in", "driver progress"] as const) {
+  for (const mutation of ["reservation", "walk-in"] as const) {
     it(`rechecks the Trip after the Bus lock when ${mutation} commits first`, { timeout: 10_000 }, async () => {
       const student = await user("STUDENT", "Race Passenger");
       const driver = await user("DRIVER", "Race Driver");
@@ -704,10 +706,8 @@ describe("schedule and passenger concurrency on PostgreSQL", () => {
         const passenger = { userId: student.id, role: "STUDENT" } as const;
         if (mutation === "reservation") {
           await createReservedBooking(passenger, { ...journey, tripSeatId: inventory.tripSeats[0]!.id }, clock);
-        } else if (mutation === "walk-in") {
-          await createWalkInIntent(passenger, journey, clock);
         } else {
-          await progressTrip({ userId: driver.id, role: "DRIVER" }, scheduled.id, { action: "START_BOARDING" }, clock);
+          await createWalkInIntent(passenger, journey, clock);
         }
       });
       await editing;
@@ -799,7 +799,7 @@ it("waitlist cancellation ahead of released capacity cannot be overwritten by pr
     user("STUDENT", "Waitlist Booked One"), user("STUDENT", "Waitlist Booked Two"), user("STUDENT", "Waitlist Cancels"),
   ]);
   const actor = (userId: string) => ({ userId, role: "STUDENT" } as const);
-  const clock = fixed(new Date(value.departure.getTime() - 60_000));
+  const clock = fixed(new Date(value.departure.getTime() - 20 * 60_000));
   const journey = { tripId: trip.id, boardingTripStopId: inventory.tripStops[0]!.id,
     dropOffTripStopId: inventory.tripStops.at(-1)!.id };
   const booking = await createReservedBooking(actor(first.id), { ...journey, tripSeatId: inventory.tripSeats[0]!.id }, clock);
@@ -819,4 +819,55 @@ it("waitlist cancellation ahead of released capacity cannot be overwritten by pr
   const stored = await prisma.waitlistEntry.findUniqueOrThrow({ where: { id: entry.id } });
   assert.equal(stored.status, "CANCELLED");
   assert.equal(stored.promotedBookingId, null);
+});
+
+for (const shared of ["Bus", "Driver"] as const) {
+  it(`allows only one concurrent activation when non-overlapping schedules share a ${shared}`, async () => {
+    const firstDriver = await user("DRIVER", "First Active Duty");
+    const secondDriver = await user("DRIVER", "Second Active Duty");
+    const first = await scenario({ driverId: firstDriver.id });
+    const second = await scenario({ driverId: shared === "Driver" ? firstDriver.id : secondDriver.id });
+    const firstTrip = await schedule(first);
+    const secondDeparture = new Date(firstTrip.estimatedArrivalTime.getTime() + 60_000);
+    const secondTrip = await schedule(second, { departure: secondDeparture, busId: shared === "Bus" ? first.bus.id : second.bus.id });
+    const now = fixed(new Date(secondDeparture.getTime() - 5 * 60_000));
+    const results = await Promise.allSettled([firstTrip, secondTrip].map((trip) =>
+      progressTrip({ userId: trip.driverId!, role: "DRIVER" }, trip.id, { action: "START_BOARDING" }, now),
+    ));
+    assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1);
+    assert.equal(await prisma.trip.count({ where: { id: { in: [firstTrip.id, secondTrip.id] }, status: "BOARDING" } }), 1);
+  });
+}
+
+it("requires Admin confirmation at the overdue boundary and enforces the dwell floor", async () => {
+  const driver = await user("DRIVER", "Unconfirmed Duty");
+  const value = await scenario({ driverId: driver.id });
+  const trip = await schedule(value);
+  const admin = { userId: value.admin.id, role: "ADMIN" };
+  const operator = { userId: driver.id, role: "DRIVER" };
+  const unconfirmed = new Date(value.departure.getTime() + 30 * 60_000);
+  await assert.rejects(progressTrip(operator, trip.id, { action: "START_BOARDING" }, fixed(unconfirmed)), /duty is unavailable/);
+  await progressTrip(admin, trip.id, { action: "CONFIRM_SERVICE", serviceTime: new Date(unconfirmed.getTime() + 60_000).toISOString(), reason: "Driver confirmed availability" }, fixed(unconfirmed));
+  await progressTrip(operator, trip.id, { action: "START_BOARDING" }, fixed(unconfirmed));
+  await assert.rejects(progressTrip(operator, trip.id, { action: "DEPART_CURRENT_STOP" }, fixed(new Date(unconfirmed.getTime() + 119_999))), /two minutes/);
+  const departed = await progressTrip(operator, trip.id, { action: "DEPART_CURRENT_STOP" }, fixed(new Date(unconfirmed.getTime() + 120_000)));
+  assert.equal(departed.trip.status, "DEPARTED");
+});
+
+it("replaces a preboarding Bus compatibly while preserving the passenger and seat snapshots", async () => {
+  const value = await scenario();
+  const replacement = await scenario();
+  const student = await user("STUDENT", "Replacement Passenger");
+  const trip = await schedule(value);
+  const now = fixed(new Date(value.departure.getTime() - 30 * 60_000));
+  const booking = await createReservedBooking({ userId: student.id, role: "STUDENT" }, {
+    tripId: trip.id, boardingTripStopId: trip.tripStops[0]!.id, dropOffTripStopId: trip.tripStops.at(-1)!.id,
+  }, now);
+  const updated = await updateScheduledTrip({ userId: value.admin.id, role: "ADMIN" }, trip.id, {
+    busId: replacement.bus.id, reason: "Compatible replacement approved",
+  }, now);
+  assert.equal(updated.busId, replacement.bus.id);
+  assert.equal(updated.departureTime.toISOString(), trip.departureTime.toISOString());
+  assert.equal(await prisma.reservedSeatSegment.count({ where: { bookingId: booking.id, tripSeatId: booking.tripSeatId } }), trip.tripSegments.length);
+  assert.equal(await prisma.tripStatusHistory.count({ where: { tripId: trip.id, operationalAction: "ASSIGNMENT_CHANGED" } }), 1);
 });
