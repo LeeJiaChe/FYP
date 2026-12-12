@@ -30,6 +30,7 @@ async function resetDemoData(prisma: Prisma.TransactionClient) {
   await prisma.serviceLine.deleteMany();
   await prisma.stop.deleteMany();
   await prisma.bus.deleteMany();
+  await prisma.studentAccountStatusHistory.deleteMany();
   await prisma.user.deleteMany();
 }
 

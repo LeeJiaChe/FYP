@@ -13,6 +13,7 @@ import type {
 } from "../contracts/trip.schemas";
 import { canEditSchedule, isSameServiceDate } from "../domain/scheduling-policy";
 import { lockScheduleKey } from "@/shared/db/schedule-lock.server";
+import { notifyTripChange } from "@/shared/db/trip-change-notices.server";
 import { prisma } from "@/shared/db/prisma.server";
 import { mytServiceDayBounds } from "@/shared/time/operational-time";
 
@@ -319,6 +320,7 @@ export async function updateScheduledTripRecord(
       } });
     }
 
+    if (assignmentChanged) await notifyTripChange(transaction, tripId, "A bus or driver assignment changed for your shuttle. Your journey and assigned seat remain the same.");
     if (trip.blockId && (input.departureTime || isReplacement)) {
       await resequenceBlockTrips(transaction, trip.blockId);
     }
@@ -646,6 +648,18 @@ export async function listTripRecords(
     ...record,
     viewerCreditScore: viewer?.creditScore,
   }));
+}
+
+export async function findTripOperationalEvidence(tripId: string) {
+  return prisma.tripStatusHistory.findMany({
+    where: { tripId },
+    orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+    take: 20,
+    select: {
+      id: true, fromStatus: true, toStatus: true, reason: true, occurredAt: true, operationalAction: true,
+      actor: { select: { name: true } }, affectedTripStop: { select: { stopName: true } },
+    },
+  });
 }
 
 export async function findTripDetailRecord(tripId: string) {

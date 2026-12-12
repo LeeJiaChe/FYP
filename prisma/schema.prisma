@@ -106,6 +106,7 @@ enum NotificationType {
   TRIP_DELAYED
   WAITLIST_EXPIRED
   CREDIT_RECOVERED
+  TRIP_UPDATED
 }
 
 enum LocationSource {
@@ -147,6 +148,8 @@ model User {
   waitlistEntries         WaitlistEntry[]
   walkInIntents           WalkInIntent[]
   walkInJourneys          WalkInJourney[]
+  studentStatusHistory    StudentAccountStatusHistory[] @relation("StudentStatusSubject")
+  studentStatusActions    StudentAccountStatusHistory[] @relation("StudentStatusActor")
   tripStatusChanges       TripStatusHistory[]      @relation("TripStatusActor")
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
@@ -591,6 +594,19 @@ model PenaltyAppeal {
 
   @@index([studentId, createdAt])
   @@index([status, createdAt])
+}
+
+model StudentAccountStatusHistory {
+  id String @id @default(uuid())
+  studentId String
+  student User @relation("StudentStatusSubject", fields: [studentId], references: [id], onDelete: Restrict)
+  actorId String
+  actor User @relation("StudentStatusActor", fields: [actorId], references: [id], onDelete: Restrict)
+  active Boolean
+  reason String
+  createdAt DateTime @default(now())
+
+  @@index([studentId, createdAt])
 }
 
 model Notification {

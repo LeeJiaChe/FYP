@@ -17,7 +17,7 @@ const legacyConstraints = `SELECT conname || ':' || pg_get_constraintdef(oid) FR
 const reconciliation = readFileSync("prisma/operations/reconcile-legacy-route.sql", "utf8");
 const runtimeGrants = readFileSync("prisma/operations/provision-runtime-grants.sql", "utf8");
 const protection = `SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace
-  AND relname IN ('EmailVerificationToken', 'PasswordResetToken', 'ExternalAuthIdentity') AND relrowsecurity`;
+  AND relname IN ('EmailVerificationToken', 'PasswordResetToken', 'ExternalAuthIdentity', 'StudentAccountStatusHistory') AND relrowsecurity`;
 const preserved = `SELECT jsonb_build_object(
   'users', (SELECT jsonb_agg(to_jsonb(u)-'emailVerifiedAt'-'studentIdentityAssurance'-'creditRecoveryCursor'-'disabledAt'-'accountStatusChangedById'-'accountStatusChangedAt'-'accountStatusReason' ORDER BY id) FROM "User" u),
   'notice', (SELECT jsonb_agg(to_jsonb(n)-'contextPath' ORDER BY id) FROM "Notification" n),
@@ -111,7 +111,20 @@ async function checkUpgradeRuntime() {
       })),
     });
     assert.ok(route.id);
-    console.log("Narrow runtime verified: staff login, assurance, identity/token uniqueness, transaction locks and Route creation.");
+    const { listStudentAccounts, readStudentAccount, setStudentAccountStatus } =
+      await import("../src/features/identity/infrastructure/student-account.prisma.server");
+    const admin = { userId: "upgrade-admin", role: "ADMIN" };
+    assert.ok((await listStudentAccounts(admin, "", 1)).students.some(({ id }) => id === student.id));
+    await setStudentAccountStatus(admin, student.id, false, "Disposable runtime suspension");
+    await setStudentAccountStatus(admin, student.id, true, "Disposable runtime reactivation");
+    const account = await readStudentAccount(admin, student.id);
+    assert.equal(account.studentStatusHistory.length, 2);
+    assert.equal(account.disabledAt, null);
+    const { reconcileDepartureReminders } = await import("../src/features/notifications/infrastructure/departure-reminders.prisma.server");
+    await reconcileDepartureReminders(new Date());
+    const { readStopBoard } = await import("../src/features/stop-display/server");
+    assert.ok((await readStopBoard()).stops.length > 0);
+    console.log("Narrow runtime verified: staff login, assurance, identity/token uniqueness, transaction locks, Route creation, Student status audit, reminder query and anonymous stop board.");
   } finally {
     await prisma.$disconnect();
   }
@@ -150,7 +163,7 @@ async function rehearse() {
     runFixtureCommand(process.execPath, ["--import", "tsx", "prisma/seed.ts"], clean);
     assert.equal(sql('SELECT count(*) FROM "Route"'), "10");
     assert.equal(sql('SELECT count(*) FROM "Trip"'), "13");
-    assert.equal(sql(protection), "3");
+    assert.equal(sql(protection), "4");
     assert.equal(sql(history), String(targetCount));
     assert.equal(sql(completedChecksums), expectedChecksums(targetCount));
     sql(reconciliation);
@@ -168,7 +181,7 @@ async function rehearse() {
     assert.equal(sql(fixtureState), seeded);
     sql('ALTER TABLE "Bus" DROP CONSTRAINT fixture_reject_seed');
     console.log("Forced fixture insert failure rolled back the seed transaction and preserved committed fixture rows.");
-    console.log(`Clean installation: ${targetCount} migrations, documented schema representation differences, 10 Routes, 13 Trips, 3 identity tables with RLS.`);
+    console.log(`Clean installation: ${targetCount} migrations, documented schema representation differences, 10 Routes, 13 Trips, 4 identity and account history tables with RLS.`);
 
     const upgrade = environment(UPGRADE_DATABASE);
     await verifyTestDatabaseEnvironment(upgrade, UPGRADE_DATABASE);
@@ -188,11 +201,14 @@ async function rehearse() {
     deployThrough(restore, 9);
     assert.equal(sql(history, RESTORE_DATABASE), "9");
     assert.equal(sql(completedChecksums, RESTORE_DATABASE), expectedChecksums(9));
+    deployThrough(restore, 14);
+    assert.equal(sql(history, RESTORE_DATABASE), "14");
+    assert.equal(sql(completedChecksums, RESTORE_DATABASE), expectedChecksums(14));
     runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy"], restore);
     sql(reconciliation, RESTORE_DATABASE);
     assert.equal(sql(completedChecksums, RESTORE_DATABASE), expectedChecksums(targetCount));
     assert.equal(sql(preserved, RESTORE_DATABASE), before);
-    console.log("Synthetic seven-migration dump restored, upgraded to the accepted nine-migration schema and then to this candidate.");
+    console.log("Synthetic seven-migration dump restored, upgraded to the accepted nine- and fourteen-migration schemas and then to this candidate.");
     // Deliberately fail late in the first pending migration on this disposable target.
     query('CREATE TABLE "PasswordResetToken" (fixture_conflict integer)');
     const forcedFailure = spawnSync(process.execPath, [prismaCli, "migrate", "deploy"], {
@@ -210,7 +226,7 @@ async function rehearse() {
     runFixtureCommand(process.execPath, [prismaCli, "migrate", "deploy"], upgrade);
     assert.equal(query(preserved), before);
     assert.equal(query(history), String(targetCount));
-    assert.equal(query(protection), "3");
+    assert.equal(query(protection), "4");
     assert.equal(query(`SELECT count(*) FROM "User" WHERE
       (role = 'STUDENT' AND "studentIdentityAssurance" = 'LEGACY_PROTOTYPE' AND "emailVerifiedAt" IS NULL)
       OR (role IN ('DRIVER','ADMIN') AND "emailVerifiedAt" = "createdAt")`), "3");

@@ -174,4 +174,4 @@ export async function resetStaffPassword(input: {
 export { createDriverSchema, updateDriverSchema } from "./contracts/driver.schemas";
 export { createDriver, listDrivers, updateDriver } from "./application/manage-drivers";
 
-export { setStudentAccountStatus } from "./infrastructure/student-account.prisma.server";
+export { listStudentAccounts, readStudentAccount, setStudentAccountStatus } from "./infrastructure/student-account.prisma.server";

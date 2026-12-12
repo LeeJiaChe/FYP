@@ -20,6 +20,8 @@ import {
 } from "../../src/features/walk-ins/application/walk-ins";
 import { ApplicationError } from "../../src/shared/application/application-error";
 import { reconcilePassengerRequestsRecord } from "../../src/features/boarding/infrastructure/boarding.prisma.server";
+import { reconcileDepartureReminders } from "../../src/features/notifications/infrastructure/departure-reminders.prisma.server";
+import { listStudentAccounts, readStudentAccount, setStudentAccountStatus } from "../../src/features/identity/infrastructure/student-account.prisma.server";
 import { productPolicy } from "../../src/shared/config/policies";
 import { prisma } from "../../src/shared/db/prisma.server";
 
@@ -194,6 +196,7 @@ function requireWalkInBoarded(
 }
 
 after(async () => {
+  await prisma.studentAccountStatusHistory.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.creditAdjustment.deleteMany({ where: { studentId: { in: created.userIds } } });
   await prisma.notification.deleteMany({ where: { userId: { in: created.userIds } } });
   await prisma.penaltyAppeal.deleteMany({ where: { studentId: { in: created.userIds } } });
@@ -654,6 +657,10 @@ it("reverses only the current unused arrival and records before, after and actor
   assert.equal(audit.actorId, admin);
   assert.deepEqual(audit.progressBefore, { actualArrival: arrival.toISOString(), boardingStartedAt: arrival.toISOString() });
   assert.deepEqual(audit.progressAfter, { actualArrival: null, boardingStartedAt: null });
+  const original = await prisma.tripStatusHistory.findFirstOrThrow({ where: { tripId: scenario.tripId, operationalAction: "STOP_ARRIVED" } });
+  assert.equal(original.actorId, driver.userId);
+  assert.equal(original.affectedTripStopId, correction.stopId);
+  assert.deepEqual(original.progressAfter, { actualArrival: arrival.toISOString(), boardingStartedAt: arrival.toISOString() });
   assert.equal((await prisma.tripStop.findUniqueOrThrow({ where: { id: correction.stopId } })).actualArrival, null);
   await assert.rejects(progressTrip({ userId: admin, role: "ADMIN" }, scenario.tripId, correction, fixed(arrival)), /Arrival cannot be reversed/);
 });
@@ -710,4 +717,59 @@ it("reuses the same full request and admits it only after standing capacity is a
   assert.equal(retried.walkInIntentId, waiting.id);
   assert.equal(await prisma.walkInIntent.count({ where: { tripId: scenario.tripId, studentId: second } }), 1);
   assert.equal(await prisma.standingSegmentClaim.count({ where: { walkInJourneyId: retried.walkInJourneyId } }), 2);
+});
+
+it("sends one durable timetable reminder during concurrent catch-up and skips other outcomes", async () => {
+  const eligible = await createScenario();
+  const cancelled = await createScenario();
+  const boarded = await createScenario();
+  const studentA = await createUser("STUDENT", "Eligible reminder");
+  const studentB = await createUser("STUDENT", "Cancelled reminder");
+  const studentC = await createUser("STUDENT", "Boarded reminder");
+  const reminderBooking = await reserve(studentA, eligible);
+  await reserve(studentB, cancelled);
+  const boardedBooking = await reserve(studentC, boarded);
+  const admin = await createUser("ADMIN", "Reminder operations");
+  const now = new Date(eligible.departure.getTime() - 10 * 60_000);
+  await cancelTrip({ userId: admin, role: "ADMIN" }, cancelled.tripId, { reason: "Synthetic cancellation" }, fixed(now));
+  const boardingAt = await startBoarding(boarded);
+  await boardManually(
+    driverActor(boarded.driverId), boarded.tripId,
+    { kind: "RESERVED", bookingId: boardedBooking.id, identityCardConfirmed: true },
+    fixed(boardingAt),
+  );
+  await Promise.all([reconcileDepartureReminders(now), reconcileDepartureReminders(now)]);
+  const notices = await prisma.notification.findMany({ where: {
+    type: "DEPARTURE_REMINDER", userId: { in: [studentA, studentB, studentC] },
+  } });
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0]?.deduplicationKey, `departure-reminder:${reminderBooking.id}`);
+  assert.equal(notices[0]?.userId, studentA);
+});
+
+it("audits suspension and reactivation once while preserving a Student reservation", async () => {
+  const scenario = await createScenario();
+  const student = await createUser("STUDENT", "Status preservation");
+  const administrator = await createUser("ADMIN", "Status administrator");
+  const adminActor = { userId: administrator, role: "ADMIN" };
+  const booking = await reserve(student, scenario);
+  await assert.rejects(readStudentAccount(studentActor(student), student), { code: "FORBIDDEN" });
+  const original = await prisma.user.findUniqueOrThrow({ where: { id: student } });
+  await Promise.all([
+    setStudentAccountStatus(adminActor, student, false, "Confirmed synthetic account review"),
+    setStudentAccountStatus(adminActor, student, false, "Confirmed synthetic account review"),
+  ]);
+  const suspended = await readStudentAccount(adminActor, student);
+  assert.equal(suspended.reservationEligible, false);
+  assert.equal(suspended.bookings[0]?.id, booking.id);
+  assert.equal(suspended.studentStatusHistory.length, 1);
+  assert.equal(suspended.studentStatusHistory[0]?.actor.name, "Phase 5 Status administrator");
+  await setStudentAccountStatus(adminActor, student, true, "Fixture review completed");
+  const active = await readStudentAccount(adminActor, student);
+  assert.equal(active.reservationEligible, true);
+  assert.equal(active.studentStatusHistory.length, 2);
+  assert.deepEqual(active.studentStatusHistory.map(({ active }) => active), [true, false]);
+  assert.ok((await listStudentAccounts(adminActor, original.studentId!, 1)).students.some(({ id }) => id === student));
+  const current = await prisma.user.findUniqueOrThrow({ where: { id: student } });
+  assert.equal(current.sessionVersion, original.sessionVersion + 2);
 });

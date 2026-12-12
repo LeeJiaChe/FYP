@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuthoritativeRefresh } from "@/shared/ui/useAuthoritativeRefresh";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -46,6 +47,9 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [inboxCursor, setInboxCursor] = useState<string | null>(null);
+  const [inboxPage, setInboxPage] = useState<string | null>(null);
+  const [inboxFailed, setInboxFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const notifRef = useRef<HTMLDivElement>(null);
@@ -54,9 +58,9 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
   useEffect(() => {
     if (!initialUser) void fetchUser();
     void fetchNotifications();
-    const interval = window.setInterval(fetchNotifications, 15000);
-    return () => window.clearInterval(interval);
   }, [initialUser]);
+
+  useAuthoritativeRefresh(() => void fetchNotifications(inboxPage), 12_000, Boolean(user));
 
   useEffect(() => {
     function closeMenus(event: MouseEvent | KeyboardEvent) {
@@ -83,14 +87,18 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
     } catch { setUser(null); }
   }
 
-  async function fetchNotifications() {
+  async function fetchNotifications(cursor: string | null = null) {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
     try {
-      const response = await fetch("/api/notifications/mine");
-      if (!response.ok) return;
+      const response = await fetch(`/api/notifications/mine${query}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Inbox unavailable");
       const data = await response.json();
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
-    } catch {}
+      setInboxCursor(data.nextCursor ?? null);
+      setInboxPage(cursor);
+      setInboxFailed(false);
+    } catch { setInboxFailed(true); }
   }
 
   async function openNotification(item: NotificationItem) {
@@ -179,11 +187,12 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
                       </div>
                       <div className="flex items-center gap-1">
                         {unreadCount > 0 && <button type="button" onClick={markAllRead} className="px-2 py-2 text-xs font-semibold text-[var(--brand)]">Mark all read</button>}
-                        <button type="button" aria-label="Refresh notifications" onClick={fetchNotifications} className="grid size-9 place-items-center rounded-lg hover:bg-[var(--surface-subtle)]"><RefreshCw aria-hidden className="size-4" /></button>
+                        <button type="button" aria-label="Refresh notifications" onClick={() => void fetchNotifications(inboxPage)} className="grid size-9 place-items-center rounded-lg hover:bg-[var(--surface-subtle)]"><RefreshCw aria-hidden className="size-4" /></button>
                       </div>
                     </div>
                     <div className="max-h-[22rem] overflow-y-auto p-2">
-                      {notifications.length === 0 ? (
+                      {inboxFailed && <p role="alert" className="px-3 py-2 text-xs">Inbox unavailable. Try refreshing.</p>}
+                      {notifications.length === 0 && !inboxFailed ? (
                         <p className="px-4 py-10 text-center text-sm text-[var(--text-muted)]">No notifications yet.</p>
                       ) : notifications.map((item) => (
                         <button key={item.id} type="button" onClick={() => void openNotification(item)} className={`flex w-full gap-3 rounded-[10px] px-3 py-3 text-left transition-colors hover:bg-[var(--surface-subtle)] ${item.isRead ? "" : "bg-[var(--brand-subtle)]"}`}>
@@ -197,6 +206,10 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
                           </span>
                         </button>
                       ))}
+                      {(inboxPage || inboxCursor) && <div className="flex justify-between gap-3 px-3 py-2">
+                        <button type="button" className="btn-ghost" disabled={!inboxPage} onClick={() => void fetchNotifications()}>Newest</button>
+                        <button type="button" className="btn-ghost" disabled={!inboxCursor} onClick={() => void fetchNotifications(inboxCursor)}>Older</button>
+                      </div>}
                     </div>
                   </section>
                 )}
