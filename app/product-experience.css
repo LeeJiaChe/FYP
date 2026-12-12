@@ -125,3 +125,14 @@
   from { opacity: .78; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
 }
+
+.student-eta-box { min-width: 0; padding: .7rem; border: 1px solid var(--border); background: var(--surface-subtle); border-radius: var(--radius-control); color: var(--text-secondary); font-size: .8rem; overflow-wrap: anywhere; }
+.student-eta-message { display: flex; align-items: center; gap: .45rem; }
+.student-eta-message.is-warning { color: var(--warning); background: var(--warning-subtle); }
+.student-eta-heading, .student-eta-time, .student-eta-source { display: flex; flex-wrap: wrap; gap: .35rem .55rem; align-items: baseline; }
+.student-eta-heading { justify-content: space-between; }
+.student-eta-heading > span:first-child { display: inline-flex; gap: .35rem; align-items: center; }
+.student-eta-heading svg { color: var(--accent); flex: none; }
+.student-eta-time { margin-top: .45rem; }
+.student-eta-time strong { color: var(--text); font-size: 1.13rem; font-variant-numeric: tabular-nums; }
+.student-eta-source { margin-top: .45rem; border-top: 1px solid var(--border); padding-top: .4rem; font-size: .74rem; }
