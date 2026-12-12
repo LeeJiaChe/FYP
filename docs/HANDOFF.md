@@ -1,6 +1,6 @@
 # Product acceptance handoff
 
-The interactive review started from `5ac22aa1931b555922c6562f508ec3363bb95352` ([accepted verification](https://github.com/LeeJiaChe/FYP/actions/runs/48968848117)). The reviewed application revision is `b4b2bd7d5a9c6046d7ede4c464b13a44493b732f`. The local owner report and gallery are in `test-results/product-acceptance/index.html`. See [testing evidence](TESTING_EVIDENCE.md) for the scope of this pass. Verify the documentation commit on the branch separately from the application revision.
+The interactive review started from `5ac22aa1931b555922c6562f508ec3363bb95352` ([accepted verification](https://github.com/LeeJiaChe/FYP/actions/runs/48968848117)). The reviewed application revision is `25d076ea732d7191ff8ac614c0901747c885c6e9`. The local owner report and gallery are in `test-results/product-acceptance/index.html`. See [testing evidence](TESTING_EVIDENCE.md) for the scope of this pass. Verify the documentation commit on the branch separately from the application revision.
 
 ## Previous Round 2 handoff
 
