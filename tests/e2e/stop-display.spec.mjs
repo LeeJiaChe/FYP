@@ -39,10 +39,11 @@ test("an independent public display refreshes after an authorized Driver reports
     await publicPage.getByLabel("Select a stop").selectOption(stop.stopId);
     const row = publicPage.getByRole("article").filter({ hasText: active.lineCode.replaceAll("_", " ") }).filter({ hasText: active.tripStops.at(-1).stopName });
     await expect(row.first()).toBeVisible();
+    await expect(row.getByText("Delayed", { exact: true })).toHaveCount(0);
     const updated = await driver.request.post(`/api/trips/${active.id}/progress`, {
-      headers: { origin: baseURL }, data: { action: "SET_DELAY", delayMinutes: 12, reason: "Synthetic traffic delay" },
+      headers: { origin: baseURL }, data: { action: "SET_DELAY", delayMinutes: 12, reason: "Traffic" },
     });
-    expect(updated.ok()).toBeTruthy();
+    expect(updated.status(), await updated.text()).toBe(200);
     await expect(row.getByText("Delayed", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
     expect((await publicPage.request.get("/api/notifications/mine")).status()).toBe(401);
   } finally {
