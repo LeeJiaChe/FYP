@@ -65,7 +65,7 @@ async function createUser(role: "ADMIN" | "STUDENT" | "DRIVER", label: string) {
   return user.id;
 }
 
-async function createScenario(standingCapacity = 1): Promise<Scenario> {
+async function createScenario(standingCapacity = 1, departure = new Date(Date.now() + 10 * 60_000)): Promise<Scenario> {
   const suffix = randomUUID().slice(0, 8).toUpperCase();
   const driverId = await createUser("DRIVER", `Driver ${suffix}`);
   const stops = await Promise.all(
@@ -109,7 +109,6 @@ async function createScenario(standingCapacity = 1): Promise<Scenario> {
     },
   });
   created.busIds.push(bus.id);
-  const departure = new Date(Date.now() + 10 * 60 * 1_000);
   const trip = await scheduleTrip(
     { userId: randomUUID(), role: "ADMIN" },
     {
@@ -772,4 +771,42 @@ it("audits suspension and reactivation once while preserving a Student reservati
   assert.ok((await listStudentAccounts(adminActor, original.studentId!, 1)).students.some(({ id }) => id === student));
   const current = await prisma.user.findUniqueOrThrow({ where: { id: student } });
   assert.equal(current.sessionVersion, original.sessionVersion + 2);
+});
+
+it("keeps a delayed standing journey valid across MYT midnight and refuses zero standing capacity", async () => {
+  const departure = new Date("2026-12-14T15:58:00.000Z");
+  const [delayed, seatedOnly] = await Promise.all([createScenario(1, departure), createScenario(0, departure)]);
+  const student = await createUser("STUDENT", "Midnight standing rider");
+  await assert.rejects(createIntent(student, seatedOnly), /not open/);
+  const request = await createIntent(student, delayed);
+  assert.equal((await createIntent(student, delayed)).id, request.id);
+  const afterMidnight = new Date("2026-12-14T16:06:00.000Z");
+  await progressTrip(driverActor(delayed.driverId), delayed.tripId, { action: "START_BOARDING" }, fixed(afterMidnight));
+  assert.equal((await boardIntent(student, delayed, request.id, afterMidnight)).outcome, "BOARDED");
+  assert.equal(await prisma.walkInIntent.count({ where: { studentId: student } }), 1);
+  assert.equal(await prisma.standingSegmentClaim.count({ where: { tripId: delayed.tripId } }), 2);
+  assert.equal(await prisma.standingSegmentClaim.count({ where: { tripId: seatedOnly.tripId } }), 0);
+});
+
+it("records distinct credit and conflicting journey reasons when boarding closes the waitlist", async () => {
+  const departure = new Date("2026-12-14T15:58:00.000Z");
+  const [primary, overlap] = await Promise.all([createScenario(1, departure), createScenario(1, departure)]);
+  const [holderA, holderB, restricted, conflict] = await Promise.all(
+    ["First seat", "Second seat", "Restricted wait", "Conflicting wait"].map((name) => createUser("STUDENT", name)),
+  );
+  await reserve(holderA, primary);
+  const request = {
+    tripId: primary.tripId, boardingTripStopId: primary.stopIds[0]!, dropOffTripStopId: primary.stopIds[2]!,
+  };
+  const clock = fixed(new Date(departure.getTime() - 55 * 60_000));
+  await createReservedBooking(studentActor(holderB), request, clock);
+  const creditWait = await joinJourneyWaitlist(studentActor(restricted), request, clock);
+  const conflictWait = await joinJourneyWaitlist(studentActor(conflict), request, clock);
+  await prisma.user.update({ where: { id: restricted }, data: { creditScore: 35 } });
+  await reserve(conflict, overlap);
+  await startBoarding(primary);
+  const entries = await prisma.waitlistEntry.findMany({ where: { id: { in: [creditWait.id, conflictWait.id] } } });
+  const reasons = new Map(entries.map(({ id, status, outcomeReason }) => [id, [status, outcomeReason]]));
+  assert.deepEqual(reasons.get(creditWait.id), ["EXPIRED", "CREDIT_RESTRICTED"]);
+  assert.deepEqual(reasons.get(conflictWait.id), ["EXPIRED", "PASSENGER_ENTITLEMENT_CONFLICT"]);
 });
