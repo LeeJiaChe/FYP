@@ -65,6 +65,8 @@ async function checkUpgradeRuntime() {
       SELECT current_user = 'fyp_runtime_probe' AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
         AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
         AND NOT has_table_privilege(current_user, 'public."_prisma_migrations"', 'SELECT')
+        AND has_column_privilege(current_user, 'public."TripSegment"', 'id', 'UPDATE')
+        AND NOT has_column_privilege(current_user, 'public."TripSegment"', 'position', 'UPDATE')
         AS safe FROM pg_roles WHERE rolname = current_user
     `;
     assert.equal(privileges?.safe, true);
@@ -120,11 +122,42 @@ async function checkUpgradeRuntime() {
     const account = await readStudentAccount(admin, student.id);
     assert.equal(account.studentStatusHistory.length, 2);
     assert.equal(account.disabledAt, null);
+    const { scheduleTrip, cancelTrip } = await import("../src/features/trips/application/schedule-trip");
+    const { createReservedBooking } = await import("../src/features/bookings/application/reservations");
+    const { createWalkInIntent, issueWalkInPass } = await import("../src/features/walk-ins/application/walk-ins");
+    const { boardManually, boardWithPass, getDriverManifest, progressTrip } = await import("../src/features/boarding/application/boarding");
     const { reconcileDepartureReminders } = await import("../src/features/notifications/infrastructure/departure-reminders.prisma.server");
-    await reconcileDepartureReminders(new Date());
     const { readStopBoard } = await import("../src/features/stop-display/server");
-    assert.ok((await readStopBoard()).stops.length > 0);
-    console.log("Narrow runtime verified: staff login, assurance, identity/token uniqueness, transaction locks, Route creation, Student status audit, reminder query and anonymous stop board.");
+    const driver = { userId: "upgrade-driver", role: "DRIVER" };
+    const passenger = { userId: student.id, role: "STUDENT" };
+    const standingPassenger = { userId: google.id, role: "STUDENT" };
+    const bus = await prisma.bus.create({ data: {
+      plateNumber: "RUNTIME-PROBE", status: "ACTIVE", seatedCapacity: 2, standingCapacity: 1,
+    } });
+    const now = new Date();
+    const departure = new Date(now.getTime() + 12 * 60_000);
+    const clock = { now: () => now };
+    const trip = await scheduleTrip(admin, { routeId: route.id, busId: bus.id, driverId: driver.userId, departureTime: departure.toISOString() }, clock);
+    const origin = trip.tripStops[0]!;
+    const journey = { tripId: trip.id, boardingTripStopId: origin.id, dropOffTripStopId: trip.tripStops.at(-1)!.id };
+    const booking = await createReservedBooking(passenger, journey, clock);
+    const intent = await createWalkInIntent(standingPassenger, journey, clock);
+    assert.equal(booking.seatNumber, 1);
+    assert.equal(await reconcileDepartureReminders(now), 1);
+    const board = await readStopBoard(stops[0]!.id, now);
+    assert.ok(board.services.some(({ capacity }) => capacity?.seated === 1 && capacity.standing === 1));
+    await progressTrip(driver, trip.id, { action: "START_BOARDING" }, clock);
+    const reserved = await boardManually(driver, trip.id, { kind: "RESERVED", bookingId: booking.id, identityCardConfirmed: true }, clock);
+    assert.equal(reserved.outcome, "BOARDED");
+    const pass = await issueWalkInPass(standingPassenger, intent.id, clock);
+    assert.equal((await boardWithPass(driver, trip.id, pass.token, clock)).outcome, "BOARDED");
+    assert.equal((await getDriverManifest(driver, trip.id, clock)).manifest.filter(({ boarded }) => boarded).length, 2);
+    await progressTrip(driver, trip.id, { action: "DEPART_CURRENT_STOP" }, { now: () => departure });
+    await cancelTrip(admin, trip.id, { reason: "Synthetic restricted role service interruption" }, { now: () => departure });
+    assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status, "INTERRUPTED");
+    assert.equal((await prisma.walkInJourney.findFirstOrThrow({ where: { tripId: trip.id } })).status, "INTERRUPTED");
+    assert.equal((await readStopBoard(stops[0]!.id, departure)).services.length, 0);
+    console.log("Narrow runtime verified: staff login, token uniqueness, transaction locks, new Route and Trip, reservation, reminder, card and signed boarding, manifest, interruption, Student status audit and anonymous stop board.");
   } finally {
     await prisma.$disconnect();
   }

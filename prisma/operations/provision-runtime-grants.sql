@@ -32,6 +32,9 @@ GRANT SELECT, INSERT, DELETE ON TABLE
   public."RouteStop", public."TripSegment", public."TripSeat", public."ReservedSeatSegment",
   public."StandingSegmentClaim", public."TripLocationSample"
 TO fyp_app_runtime;
+-- Standing admission locks the applicable rows with SELECT FOR UPDATE.
+-- PostgreSQL requires UPDATE privilege on a column for the lock.
+GRANT UPDATE (id) ON TABLE public."TripSegment" TO fyp_app_runtime;
 -- The approved workflow may replace an empty Trip's snapshot.
 GRANT DELETE ON TABLE public."TripStop" TO fyp_app_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
