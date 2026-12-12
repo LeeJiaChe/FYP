@@ -1,5 +1,19 @@
 import { test, expect } from "@playwright/test";
 
+test.describe("mobile sign-in before hydration", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the server-rendered layout fits 320 px with browser scrollbars", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    expect(await page.evaluate(() => {
+      const { clientWidth, scrollWidth } = document.documentElement;
+      return { clientWidth, scrollWidth };
+    })).toEqual({ clientWidth: 320, scrollWidth: 320 });
+  });
+});
+
 test("student core flow fits 320 px and keeps reservation confirmation keyboard operable", async ({ page }) => {
   const hydrationErrors = [];
   page.on("console", (entry) => {
