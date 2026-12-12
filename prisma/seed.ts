@@ -628,7 +628,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
       },
     });
     await createDemoTrip(prisma, {
-      routeId: gentingOutbound.id, busId: bus2.id, driverId: driver1.id,
+      routeId: gentingOutbound.id, busId: bus2.id, driverId: driver2.id,
       departureTime: new Date(now.getTime() - 62 * 60_000),
     });
   }

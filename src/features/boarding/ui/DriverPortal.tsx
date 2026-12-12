@@ -574,11 +574,10 @@ export default function DriverPortal({
             <section className="driver-mission-surface">
               <div className="driver-empty">
                 <Calendar aria-hidden />
-                <strong>Next assignment is not ready yet.</strong>
-                <p>
-                  Boarding becomes available at {formattedActivationTime}. The
-                  Trip will appear automatically and cannot be activated early.
-                </p>
+                <strong>{operation.reason === "SERVICE_UNCONFIRMED" ? "Waiting for service confirmation" : operation.reason === "BUS_UNAVAILABLE" ? "Assigned bus unavailable" : "Waiting for the boarding window"}</strong>
+                <p>{operation.reason === "SERVICE_UNCONFIRMED" || operation.reason === "BUS_UNAVAILABLE"
+                  ? "Contact Admin to resolve this duty. Boarding controls will become available when the duty is cleared."
+                  : formattedActivationTime ? `Boarding opens at ${formattedActivationTime} MYT.` : "The boarding window has not opened."}</p>
               </div>
             </section>
           )}

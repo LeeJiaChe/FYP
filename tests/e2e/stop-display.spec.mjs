@@ -37,7 +37,7 @@ test("an independent public display refreshes after an authorized Driver reports
     expect(stop).toBeTruthy();
     await publicPage.goto("/stop-display");
     await publicPage.getByLabel("Select a stop").selectOption(stop.stopId);
-    const row = publicPage.getByRole("article").filter({ hasText: active.lineCode }).filter({ hasText: active.tripStops.at(-1).stopName });
+    const row = publicPage.getByRole("article").filter({ hasText: active.lineCode.replaceAll("_", " ") }).filter({ hasText: active.tripStops.at(-1).stopName });
     await expect(row.first()).toBeVisible();
     const updated = await driver.request.post(`/api/trips/${active.id}/progress`, {
       headers: { origin: baseURL }, data: { action: "SET_DELAY", delayMinutes: 12, reason: "Synthetic traffic delay" },

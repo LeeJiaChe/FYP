@@ -66,6 +66,9 @@ export default function AdminPortal({
   const { trips, fetchTrips } = useTrips();
   const [activeTab, setActiveTab] = useState<AdminView>("dashboard");
   const [adminNavOpen, setAdminNavOpen] = useState(false);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [activeTab]);
   const adminMenuButtonRef = useRef<HTMLButtonElement>(null);
   const adminSidebarRef = useRef<HTMLElement>(null);
 
