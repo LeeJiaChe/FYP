@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
 
+const mytServiceDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kuala_Lumpur",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 async function login(page, identity, password = "password123") {
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(identity);
@@ -8,16 +15,20 @@ async function login(page, identity, password = "password123") {
   await page.waitForURL(/\/(?:student|driver|admin)$/);
 }
 
-async function openJourney(page, routeName) {
+async function openJourney(page, routeName, boardingStop) {
   await page.getByRole("button", { name: "Book Shuttle" }).click();
   const response = await page.request.get("/api/routes");
   const { routes } = await response.json();
   const route = routes.find((item) => item.name === routeName);
   const stops = route.stops ?? route.routeStops.map((item) => item.stop.name);
-  await page.getByLabel("From").selectOption({ label: stops[0] });
+  await page.getByLabel("From").selectOption({ label: boardingStop?.stopName ?? stops[0] });
   await page.getByRole("combobox", { name: /Where are you going/ }).selectOption({ label: stops.at(-1) });
-  await page.getByLabel("Date").selectOption({ index: 1 });
-  const departure = page.getByRole("article").filter({ hasText: routeName }).first();
+  const boardingTime = boardingStop ? new Date(boardingStop.plannedDeparture) : null;
+  await page.getByLabel("Date").selectOption(boardingTime ? mytServiceDate.format(boardingTime) : { index: 1 });
+  const departures = page.getByRole("article").filter({ hasText: routeName });
+  const departure = boardingTime
+    ? departures.filter({ has: page.locator(`time[datetime="${boardingTime.toISOString()}"]`) })
+    : departures.first();
   await departure.getByRole("button", { name: "Review journey" }).click();
   await expect(page.getByRole("dialog", { name: "Review your journey" })).toBeVisible();
 }
@@ -139,7 +150,13 @@ test("student joins a deterministic full-journey waitlist through the UI", async
 
 test("student creates a non-guaranteed Walk-in Pass through the UI", async ({ page }) => {
   await login(page, "student8@student.tarc.edu.my");
-  await openJourney(page, "Jalan Genting Klang → TAR UMT");
+  const response = await page.request.get("/api/trips");
+  expect(response.ok()).toBeTruthy();
+  const { trips } = await response.json();
+  const activeTrip = trips.find((trip) => trip.status === "DEPARTED" && trip.routeName === "Wangsa Maju Section 2 → TAR UMT");
+  expect(activeTrip).toBeDefined();
+  // The first intermediate stop of the active fixture is still serviceable across MYT midnight.
+  await openJourney(page, activeTrip.routeName, activeTrip.tripStops[1]);
   await page.getByRole("button", { name: "Generate Walk-in Pass" }).click();
   await expect(page.getByRole("dialog", { name: /Walk-in Boarding Pass/ })).toBeVisible();
   await expect(
