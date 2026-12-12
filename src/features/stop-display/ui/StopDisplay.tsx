@@ -92,7 +92,7 @@ export default function StopDisplay() {
           return <article className={styles.row} key={`${service.line}-${service.scheduledAt}-${index}`}>
             <div className={styles.destination}>
               <div><span className={styles.direction}>{service.line.replaceAll("_", " ")} · {service.direction === "INBOUND" ? "Toward campus" : "From campus"}</span><h3>{service.destination}</h3></div>
-              <p>{capacity ? <>{capacity.seated} seats · {capacity.standing} standing places <small>next segment</small></> : "Capacity unavailable"}</p>
+              <p>{capacity ? <>{capacity.seated} {capacity.seated === 1 ? "seat" : "seats"} · {capacity.standing} standing {capacity.standing === 1 ? "place" : "places"} <small>next segment</small></> : "Capacity unavailable"}</p>
             </div>
             <div className={styles.status} data-status={stale ? "Unavailable" : service.status}>
               <span>{stale ? "Update unavailable" : service.status}</span><small>Scheduled {formatMytTime(service.scheduledAt)}</small>

@@ -39,13 +39,20 @@ function StudentTripSubscription({ tripId, onInvalidate }: {
 
 export default function StudentPortal({ initialUser, initialTime, initialView = "home", demoMode }: { initialUser: CurrentUser; initialTime: string; initialView?: StudentView; demoMode: boolean }) {
   const operationalNow = useOperationalClock(30_000, Date.parse(initialTime));
-  const [activeTab, setActiveTab] = useState<StudentView>(initialView);
+  const [activeTab, selectTab] = useState<StudentView>(initialView);
   const scrollViewportRef = useRef<HTMLElement>(null);
   const { user, fetchUser } = useCurrentUser(initialUser);
 
   // Trips state
   const [routes, setRoutes] = useState<any[]>([]);
   const { trips, fetchTrips } = useTrips();
+
+  function setActiveTab(next: StudentView) {
+    // The catalogue is only polled while browsing or tracking. Refresh it
+    // on entry so a long-lived session sees newly published departures.
+    if (next === "book" || next === "track") void fetchTrips();
+    selectTab(next);
+  }
 
   // Seat booking modal state
   const [selectedTrip, setSelectedTrip] = useState<any>(null);
@@ -601,7 +608,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
             {(selectedEligibility?.canReserve || selectedEligibility?.reason === "FULL") && (
               <p role="status" className="mt-4 text-xs">
-                {availableSeatCount} of {tripSeats.length} seats available
+                {availableSeatCount} of {tripSeats.length} {tripSeats.length === 1 ? "seat" : "seats"} available
               </p>
             )}
             {availableSeatCount === 0 && (

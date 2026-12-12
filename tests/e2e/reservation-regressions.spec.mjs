@@ -124,10 +124,21 @@ test("a post-midnight intermediate departure is discoverable and uses MYT in the
   const admin = await session("admin1@admin.tarc.edu.my", "admin1");
   const day = new Date(Date.now() + (24 + 8) * 3600_000).toISOString().slice(0, 10);
   const laterDay = new Date(Date.parse(day) + 24 * 3600_000).toISOString().slice(0, 10);
+  const home = await (await session(studentEmail(8))).newPage();
+  const initialCatalogue = home.waitForResponse((response) => new URL(response.url()).pathname === "/api/trips");
+  await home.goto("/student");
+  await initialCatalogue;
   const trip = await schedule(admin, baseURL, "MIDNIGHT", `${day}T23:58:00+08:00`);
   const boardingStop = trip.tripStops[1];
   const expected = new Date(Date.parse(boardingStop.plannedDeparture) + 8 * 3600_000).toISOString();
   expect(expected.slice(0, 10)).toBe(laterDay);
+
+  await home.getByRole("button", { name: "Book Shuttle" }).click();
+  await home.getByLabel("From").selectOption({ label: boardingStop.stopName });
+  await home.getByRole("combobox", { name: /Where are you going/ }).selectOption({ label: trip.tripStops.at(-1).stopName });
+  await home.getByLabel("Date").selectOption(laterDay, { timeout: 5000 });
+  await expect(home.getByRole("article").filter({ hasText: trip.plateNumber })).toBeVisible({ timeout: 5000 });
+  await home.close();
 
   for (const timezone of ["Asia/Kuala_Lumpur", "UTC"]) {
     const context = await session(studentEmail(6), "password123", timezone);
