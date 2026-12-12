@@ -134,8 +134,8 @@ async function checkUpgradeRuntime() {
     const bus = await prisma.bus.create({ data: {
       plateNumber: "RUNTIME-PROBE", status: "ACTIVE", seatedCapacity: 2, standingCapacity: 1,
     } });
-    const now = new Date();
-    const departure = new Date(now.getTime() + 12 * 60_000);
+    const now = new Date("2026-12-14T11:48:00+08:00");
+    const departure = new Date("2026-12-14T12:00:00+08:00");
     const clock = { now: () => now };
     const trip = await scheduleTrip(admin, { routeId: route.id, busId: bus.id, driverId: driver.userId, departureTime: departure.toISOString() }, clock);
     const origin = trip.tripStops[0]!;

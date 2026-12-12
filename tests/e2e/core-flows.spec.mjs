@@ -101,13 +101,6 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   const boardingService = monitor.locator("option").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" });
   await expect(boardingService).toHaveCount(0);
 
-  const standing = await browser.newPage();
-  await login(standing, "student8@student.tarc.edu.my");
-  await openJourney(standing, "TAR UMT → Wangsa Maju Section 2");
-  const standingToken = standing.waitForResponse((response) => response.url().endsWith("/pass"));
-  await standing.getByRole("button", { name: "Generate Walk-in Pass" }).click();
-  const walkIn = await (await standingToken).json();
-
   const driver = await browser.newPage();
   await login(driver, "driver1@tarumt.edu.my");
   await expect(driver.getByText("Current assignment", { exact: true })).toBeVisible();
@@ -117,6 +110,15 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await expect(driver.getByRole("heading", { name: /Current stop: TAR UMT Gate 7 \/ East Campus/ })).toBeVisible();
   await expect(boardingService).toHaveCount(1, { timeout: 18_000 });
   await monitor.selectOption(await boardingService.getAttribute("value"));
+
+  // A departure seeded five minutes ahead can be tomorrow in MYT.
+  // Wait for actual boarding at the origin before requesting a standing pass.
+  const standing = await browser.newPage();
+  await login(standing, "student8@student.tarc.edu.my");
+  await openJourney(standing, "TAR UMT → Wangsa Maju Section 2");
+  const standingToken = standing.waitForResponse((response) => response.url().endsWith("/pass"));
+  await standing.getByRole("button", { name: "Generate Walk-in Pass" }).click();
+  const walkIn = await (await standingToken).json();
 
   const tokenResponse = page.waitForResponse((response) => response.url().endsWith("/qr-token"));
   await page.getByRole("button", { name: /Reserved Pass/ }).click();

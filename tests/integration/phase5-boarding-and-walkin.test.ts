@@ -65,7 +65,7 @@ async function createUser(role: "ADMIN" | "STUDENT" | "DRIVER", label: string) {
   return user.id;
 }
 
-async function createScenario(standingCapacity = 1, departure = new Date(Date.now() + 10 * 60_000)): Promise<Scenario> {
+async function createScenario(standingCapacity = 1, departure = new Date("2026-12-14T12:00:00+08:00")): Promise<Scenario> {
   const suffix = randomUUID().slice(0, 8).toUpperCase();
   const driverId = await createUser("DRIVER", `Driver ${suffix}`);
   const stops = await Promise.all(
@@ -148,6 +148,7 @@ async function createIntent(
   scenario: Scenario,
   boardingIndex = 0,
   dropOffIndex = 2,
+  requestedAt = new Date(scenario.departure.getTime() - 60 * 60_000),
 ) {
   return createWalkInIntent(
     studentActor(studentId),
@@ -156,7 +157,7 @@ async function createIntent(
       boardingTripStopId: scenario.stopIds[boardingIndex]!,
       dropOffTripStopId: scenario.stopIds[dropOffIndex]!,
     },
-    fixed(new Date(scenario.departure.getTime() - 60 * 60 * 1_000)),
+    fixed(requestedAt),
   );
 }
 
@@ -221,6 +222,24 @@ after(async () => {
 });
 
 describe("Phase 5 PostgreSQL walk-in capacity and pass issuance", () => {
+  for (const [boardingIndex, departure] of [
+    [0, "2026-12-15T00:05:00+08:00"],
+    [1, "2026-12-14T23:55:00+08:00"],
+  ] as const) {
+    it(`opens scheduled walk-in issuance at MYT midnight for ${boardingIndex === 0 ? "origin" : "intermediate"} boarding`, async () => {
+      const trip = await createScenario(1, new Date(departure));
+      const student = await createUser("STUDENT", "Midnight request");
+      const midnight = new Date("2026-12-15T00:00:00+08:00");
+      await assert.rejects(
+        createIntent(student, trip, boardingIndex, 2, new Date(midnight.getTime() - 1)),
+        /Walk-in Pass issuance is not open for this boarding stop/,
+      );
+      assert.equal(await prisma.walkInIntent.count({ where: { tripId: trip.tripId } }), 0);
+      const intent = await createIntent(student, trip, boardingIndex, 2, midnight);
+      assert.equal(intent.boardingTripStopId, trip.stopIds[boardingIndex]);
+    });
+  }
+
   it("issues an intent/pass with zero standing claims", async () => {
     const scenario = await createScenario();
     const student = await createUser("STUDENT", "Intent Zero Claims");
