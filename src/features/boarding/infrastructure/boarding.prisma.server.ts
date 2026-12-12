@@ -719,7 +719,7 @@ export async function progressTripRecord(
       });
       await transaction.tripStatusHistory.create({ data: {
         tripId, affectedTripStopId: next.id, fromStatus: trip.status, toStatus: trip.status,
-        actorId: liveActor.id, reason: input.reason, occurredAt: now, operationalAction: "STOP_ARRIVED",
+        actorId: liveActor.id, occurredAt: now, operationalAction: "STOP_ARRIVED",
         progressBefore: { actualArrival: null, boardingStartedAt: null },
         progressAfter: { actualArrival: now.toISOString(), boardingStartedAt: now.toISOString() },
       } });

@@ -774,7 +774,7 @@ export default function AdminPortal({
       trip.status === "NOT_STARTED" &&
       new Date(trip.departureTime).getTime() >= operationalNow,
   );
-  const unresolvedTrips = trips.filter((trip) => ["SERVICE_UNCONFIRMED", "AWAITING_STAFFING"].includes(trip.serviceState));
+  const unresolvedTrips = trips.filter((trip) => trip.serviceState === "SERVICE_UNCONFIRMED" || trip.serviceState === "AWAITING_STAFFING");
   const conflictingDuties = activeTrips.filter((trip) => activeTrips.some((other) =>
     other.id !== trip.id && (other.busId === trip.busId || (trip.driverId && other.driverId === trip.driverId))));
   const attentionBuses = buses.filter((bus) => bus.status !== "ACTIVE");

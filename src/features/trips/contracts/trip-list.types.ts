@@ -1,3 +1,4 @@
+import type { originServiceState } from "@/shared/domain/origin-service";
 import type { CurrentUser } from "@/shared/ui/current-user";
 
 export interface TripListItem {
@@ -40,6 +41,7 @@ export interface TripListItem {
   departureTime: string;
   estimatedArrivalTime: string;
   status: "NOT_STARTED" | "BOARDING" | "DEPARTED" | "ARRIVED" | "CANCELLED";
+  serviceState?: ReturnType<typeof originServiceState>;
   delayMinutes?: number;
   expectedDelayMinutes?: number;
   expectedDelayReason?: string | null;
