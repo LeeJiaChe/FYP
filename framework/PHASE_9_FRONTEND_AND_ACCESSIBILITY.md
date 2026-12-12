@@ -1,5 +1,7 @@
 # Phase 9 — Frontend Composition, Responsive UX, Accessibility, and Scope Cleanup
 
+> Historical record · last substantive revision `7308bd2` on 2026-08-21. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 **Status:** Implemented; Phase 10 has not started.  
 **Date:** 2026-08-21  
 **Schema impact:** None. No Prisma schema or migration was added or changed by Phase 9.

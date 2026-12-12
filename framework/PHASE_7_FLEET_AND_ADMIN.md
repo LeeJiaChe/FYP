@@ -1,5 +1,7 @@
 # Phase 7 — Fleet, Scheduling, Driver Assignment, and Admin Operations
 
+> Historical record · last substantive revision `fec1230` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Implemented on `architecture-v2`; Phase 8 not started**
 
 Date: 2026-08-15

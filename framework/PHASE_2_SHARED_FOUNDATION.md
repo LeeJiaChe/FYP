@@ -1,5 +1,7 @@
 # Phase 2 Shared Server Foundation
 
+> Historical record · last substantive revision `36bfd68` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Implemented on `architecture-v2`; no Phase 3 schema migration**
 
 Date: 2026-08-15

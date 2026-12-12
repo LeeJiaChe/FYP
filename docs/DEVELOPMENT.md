@@ -16,7 +16,9 @@ TEST_DATABASE_CONFIRM=FYP_BUS_INTEGRATION npm run test:integration
 TEST_DATABASE_CONFIRM=FYP_BUS_INTEGRATION FYP_REQUIRE_POSTGRES_17=true npm run test:rehearsal
 npx --no-install playwright install chromium
 TEST_DATABASE_CONFIRM=FYP_BUS_INTEGRATION npm run test:e2e
-npm audit --audit-level=high
+npm run build
+npm audit --json
+npm audit --omit=dev --json
 git diff --check
 ```
 

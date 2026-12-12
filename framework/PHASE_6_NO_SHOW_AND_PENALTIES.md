@@ -1,5 +1,7 @@
 # Phase 6 — No-show, Credit, Restriction, Penalty, Appeal, and Reconciliation
 
+> Historical record · last substantive revision `b9a76e1` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Implemented on `architecture-v2`; Phase 7 implemented separately; GPS/Phase 8 not started**
 
 Date: 2026-08-15

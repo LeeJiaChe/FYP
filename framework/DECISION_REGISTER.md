@@ -33,3 +33,9 @@ The approved working target is defined in [APP_SPECIFICATION.md](APP_SPECIFICATI
 | Completion/late/no-show records require historical evidence under the revised policy. | Reclassifying older records without evidence risks inventing service events. Preserving existing state excludes some historical cohorts from new metrics. | Preserve old results. Classify newly evidenced outcomes and flag historical ambiguity in analytics. |
 | Institutional Google hosted domain, official network data, approved sender/budget and real-device requirements. | Controlled verification can support institution-specific demonstrations. Synthetic fixtures permit full business verification independently. | Keep providers off by default and confirm each external fact with the owner before enabling it. |
 | Supervisor rubric, deadline and approval of the changed individual scope. | Treat revised chapters as design evidence or publish approved final academic claims after confirmation. | Align implementation with the owner-authorized target. Confirm final academic wording with the supervisor. |
+
+## Round 2 implementation decisions
+
+- Record original intermediate and terminal arrivals and allow a reasoned Admin reversal only while the latest arrival is open and has no dependent passenger consequences. Use the single-use penalty restoration path for eligible operator error.
+- Use an authenticated bounded polling fallback for the personal inbox and a separate anonymous read model for the stop display. Keep private Trip rooms unchanged.
+- Count final capacity demand once per Student and Trip across request modes. A later boarding supersedes earlier unserved attempts. An explicit final full attempt takes priority over a compatible wait expiry for category attribution. Unknown legacy reasons remain visible as missing evidence.

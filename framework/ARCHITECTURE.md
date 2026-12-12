@@ -79,11 +79,9 @@ server facades without merging their invariants. `location` accepts the same
 contract from the FYP simulator and a possible future GPS adapter. `jobs` is not
 a business domain; it invokes use cases owned by the relevant features.
 
-## 5. Exact proposed folder structure
+## 5. Repository structure and historical migration plan
 
-The move to `src/` is deliberate: project configuration, migrations, runtime
-services, and documentation remain visibly separate from application source.
-Next.js 16 explicitly supports `src/app` and `src/proxy.ts`.
+The App Router lives at root `app/`, with feature code under `src/features/`. The [current runtime, ERD and sequence diagrams](../docs/SYSTEM_DESIGN.md) document the operational design. The original folder plan below records the intent of the modular migration.
 
 ```text
 FYPBusSystem/

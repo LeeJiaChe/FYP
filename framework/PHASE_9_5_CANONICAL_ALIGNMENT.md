@@ -1,5 +1,7 @@
 # Phase 9.5 — Canonical Product Alignment and Browser E2E Closure
 
+> Historical record · last substantive revision `fedb9c6` on 2026-08-21. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 **Date:** 2026-08-21  
 **Status:** Implemented; verification evidence is recorded below.  
 **Scope:** Product-source reconciliation, operational reservation timing, and mutation-based browser acceptance closure only.

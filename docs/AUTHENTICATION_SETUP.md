@@ -107,6 +107,10 @@ verified environment.
 Keep both values `false` in normal production. The seeded Student accounts are
 development fixtures and intentionally have no fake Google external identity.
 
+## Local Student account review
+
+Only an Admin can search the bounded Student directory, inspect passenger history or change local account status. A reasoned suspension or reactivation increments the session version and records the actor, time and reason. Existing passenger obligations and history remain available to authorized operators. Local status applies to the prototype's account. Manual boarding requires visual confirmation of the physical identity card for all manual methods.
+
 ## Database deployment prerequisite
 
 The repository migration adding nullable Student passwords,

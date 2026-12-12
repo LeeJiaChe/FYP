@@ -1,5 +1,7 @@
 # Final Passenger Sequence Evidence
 
+> Historical record · last substantive revision `953257b` on 2026-11-26. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 These diagrams summarize implemented Lee-scope flows. Realtime publication is
 best effort after durable state succeeds.
 

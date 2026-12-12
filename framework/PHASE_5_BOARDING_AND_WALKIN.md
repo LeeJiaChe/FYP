@@ -1,5 +1,7 @@
 # Phase 5 — Passes, Walk-in Admission, Boarding, Alighting, and Trip Progress
 
+> Historical record · last substantive revision `4ef8362` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Implemented on `architecture-v2`; Phase 6 subsequently implemented**
 
 Date: 2026-08-15

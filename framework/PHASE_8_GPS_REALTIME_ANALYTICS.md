@@ -1,5 +1,7 @@
 # Phase 8 — GPS Telemetry, Realtime Hardening, Device Removal, and Analytics
 
+> Historical record · last substantive revision `4f742c1` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Implemented and verified on `architecture-v2` against PostgreSQL 16**
 
 Date: 2026-08-15

@@ -1,5 +1,7 @@
 # Final Concurrency Evidence
 
+> Historical record · last substantive revision `953257b` on 2026-11-26. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 PostgreSQL is the final correctness boundary. These are small, explainable
 transaction strategies for the FYP—not a generic distributed-lock platform.
 

@@ -1,5 +1,7 @@
 # Phase 3 — Directional Topology and Per-Trip Inventory
 
+> Historical record · last substantive revision `37144c3` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Implemented and verified on `architecture-v2`; Phase 4 completed separately**
 
 Date: 2026-08-15

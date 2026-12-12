@@ -1,5 +1,7 @@
 # Round 2 final acceptance evidence
 
+> Historical record · last substantive revision `953257b` on 2026-11-26. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 **Date:** 26 November 2026 MYT
 **Review branch:** [release/recovery-r4-r6-final-acceptance](https://github.com/LeeJiaChe/FYP/tree/release/recovery-r4-r6-final-acceptance)
 **Base:** `f9e2c69928eca4810b068690cab22abac8894e3f`

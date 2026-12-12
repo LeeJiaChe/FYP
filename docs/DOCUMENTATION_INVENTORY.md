@@ -51,7 +51,7 @@ The original tree and the previous full product specification are recoverable at
 | `framework/PHASE_8_GPS_REALTIME_ANALYTICS.md` | Historical verification evidence | Retained in place |
 | `framework/PHASE_9_5_CANONICAL_ALIGNMENT.md` | Historical verification evidence | Retained in place |
 | `framework/PHASE_9_FRONTEND_AND_ACCESSIBILITY.md` | Historical verification evidence | Retained in place |
-| `framework/PROJECT_CONSTITUTION.md` | Conflicting or uncertain | Preserved. Earlier feature freeze and institution-specific positioning are superseded by owner direction. |
+| `framework/PROJECT_CONSTITUTION.md` | Superseded or redundant | Historical header marks earlier engineering and product claims as superseded. Refer to the current product contract and AGENTS.md. |
 | `framework/PROJECT_REVIEW_CHECKLIST.md` | Historical verification evidence | Retained in place |
 | `framework/RECOVERY_DATABASE_REHEARSAL.md` | Historical verification evidence | Retained in place |
 | `framework/ROUND_2_FINAL_ACCEPTANCE.md` | Historical verification evidence | Retained in place |
@@ -66,3 +66,14 @@ The original tree and the previous full product specification are recoverable at
 
 - `framework/DECISION_REGISTER.md` is the public project-level decision summary. `docs/DEVELOPMENT.md`, `docs/DEMO_GUIDE.md`, `docs/TESTING_EVIDENCE.md`, `docs/HANDOFF.md` and `docs/ROUND_1_TRACEABILITY.md` consolidate operational, verification and review navigation.
 - The locally supplied Master Requirements, Chinese Decision Register, requirements-reconciliation handoff and four academic chapters remain private, untracked source material. Their product decisions and academic scope are referenced through the canonical specification and scope files.
+
+## Round 2 consolidation
+
+| Current material | Source and disposition |
+| --- | --- |
+| Product, architecture and decisions | APP_SPECIFICATION, ARCHITECTURE and DECISION_REGISTER remain canonical. The updated runtime, sequence and ERD live in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). |
+| Current navigation and guides | README, DEVELOPMENT, DEMO_GUIDE, AUTHENTICATION_SETUP, ANALYTICS_METRICS and DEPLOYMENT_AND_RECOVERY were updated in place. AGENTS is the agent guidance and CLAUDE delegates to it. |
+| Review evidence | HANDOFF describes the current candidate. The Round 1 handoff remains in Git at `32d9da7`. ROUND_1_TRACEABILITY stays available. ROUND_2_TRACEABILITY and PRODUCT_EXPERIENCE record the current review and browser audit. |
+| Phase and Final documents | Historical status, prior revision and revision date are explicit. Established paths preserve older academic and Git references. Prior test results and migration SQL are preserved. |
+| Removed active duplicates | None in Round 2. The earlier removed NOTES and Todo copies remain recoverable at the earlier baseline. |
+| Academic source material | Individual scope and evidence remain distinct from operational instructions. The owner questionnaire, reconciliation handoff and chapters stay outside published commits. |

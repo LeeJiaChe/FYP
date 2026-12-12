@@ -10,6 +10,7 @@ on:
       - fix/recovery-r1-r3-core-stabilization
       - release/recovery-r4-r6-final-acceptance
       - feature/core-system-v2
+      - feature/product-experience-v2
 
 permissions:
   contents: read
@@ -66,7 +67,7 @@ jobs:
       - run: npm run lint
       - run: npm run lint:recovery
       - name: Lint changed App Router entry points
-        run: npx --no-install eslint --max-warnings=0 'app/api/bookings/[id]/cancel/route.ts' app/driver/page.tsx app/login/page.tsx app/register/complete/page.tsx app/student/page.tsx 'app/api/admin/students/[id]/status/route.ts' 'app/api/penalties/[id]/correction/route.ts' app/api/notifications/read-all/route.ts app/api/admin/cron/no-show/route.ts app/api/admin/buses/route.ts
+        run: npx --no-install eslint --max-warnings=0 'app/api/bookings/[id]/cancel/route.ts' app/admin/page.tsx app/driver/page.tsx app/login/page.tsx app/register/complete/page.tsx app/student/page.tsx 'app/api/admin/students/[id]/status/route.ts' 'app/api/penalties/[id]/correction/route.ts' app/api/notifications/read-all/route.ts app/api/admin/cron/no-show/route.ts app/api/admin/buses/route.ts app/api/public/stop-board/route.ts app/stop-display/page.tsx app/api/admin/students/route.ts 'app/api/admin/students/[id]/route.ts' app/api/notifications/mine/route.ts components/Navbar.tsx components/student/StudentHome.tsx
       - name: TypeScript before Next.js type generation
         run: npx --no-install tsc --noEmit --incremental false
       - run: npm run typecheck
@@ -80,7 +81,8 @@ jobs:
           TEST_DATABASE_CONFIRM: FYP_BUS_INTEGRATION
           FYP_REQUIRE_POSTGRES_17: "true"
       - run: npm run build
-      - run: npm audit --audit-level=high
+      - run: npm audit --json
+      - run: npm audit --omit=dev --json
       - run: git diff --check HEAD^ HEAD
 
       - name: Install pinned Chromium with bounded retries

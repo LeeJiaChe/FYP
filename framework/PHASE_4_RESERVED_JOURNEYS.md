@@ -1,5 +1,7 @@
 # Phase 4 — Reserved Journeys and Journey-Aware Waitlist
 
+> Historical record · last substantive revision `89bddd0` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Implemented on `architecture-v2`; Phase 5 subsequently implemented**
 
 Date: 2026-08-15

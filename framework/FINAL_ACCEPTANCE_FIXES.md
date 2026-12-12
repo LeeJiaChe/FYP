@@ -1,5 +1,7 @@
 # Final Acceptance Fixes
 
+> Historical record · last substantive revision `3bf4840` on 2026-08-22. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 **Status:** Final acceptance implementation published; exact final SHA and
 GitHub Actions evidence are recorded in the acceptance handoff.
 

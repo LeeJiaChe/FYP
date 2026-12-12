@@ -1,5 +1,7 @@
 # Final Source Register
 
+> Historical record · last substantive revision `894926a` on 2026-08-22. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 **Audit date:** 2026-08-22  
 **Purpose:** Classify evidence for active public/product claims. This is not a
 replacement for the students' separately prepared academic bibliographies.

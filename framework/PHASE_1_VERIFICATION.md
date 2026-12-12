@@ -1,5 +1,7 @@
 # Phase 1 Verification Baseline
 
+> Historical record · last substantive revision `36bfd68` on 2026-08-15. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Status: **Architecture v2 safety net; no product/schema migration**
 
 ## Standard commands

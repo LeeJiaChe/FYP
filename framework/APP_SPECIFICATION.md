@@ -1,6 +1,6 @@
 # Campus Shuttle Management System
 
-**Working product contract · v0.2 · Round 1**
+**Working product contract · v0.2**
 
 The owner authorized the revised target for engineering. This document defines target behavior. [Handoff](../docs/HANDOFF.md) records what is implemented and verified at the candidate. [Architecture](ARCHITECTURE.md) governs technical boundaries. [Decision register](DECISION_REGISTER.md) gives the public decision rationale and open questions. [Individual documentation scope](INDIVIDUAL_DOCUMENTATION_SCOPE.md) governs academic coverage only.
 
@@ -8,8 +8,8 @@ TAR UMT can be identified as inspiration or a labelled demonstration context. In
 
 ## Delivery boundary
 
-- **Round 1 target** covers the operational and passenger lifecycles, permissions, history, transactions, timed eligibility, outcomes, credit, and the functional Student, Driver and Admin surfaces needed to exercise them. Existing safeguards apply throughout.
-- **Round 2 target** covers the comprehensive visual redesign, public Virtual Stop Display, full Student Management workspace, departure reminders, analytics presentation and final demonstration polish. The lifecycle and audit evidence required by these surfaces belongs in Round 1.
+- **Core lifecycle target** covers the operational and passenger lifecycles, permissions, history, transactions, timed eligibility, outcomes, credit, and the functional Student, Driver and Admin surfaces needed to exercise them. Existing safeguards apply throughout.
+- **Product experience target** covers role-specific portals, the anonymous Virtual Stop Display, the Students workspace, durable inbox and reminders, deterministic analytics and the isolated demonstration. See the current handoff for review evidence.
 - **Optional integrations** include Google Maps, Routes, Gemini, real provider configuration, transactional email and external hosting. The default demonstration uses isolated synthetic fixtures and simulated location.
 - **External confirmation** covers approved provider identity/hosted domain, legitimate sender and budget, official route/stop/schedule/capacity sources, real device and hosting requirements, supervisor feedback, rubric and submission deadline. Using the engineering baseline does not constitute academic approval.
 

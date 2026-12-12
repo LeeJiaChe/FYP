@@ -1,5 +1,7 @@
 # Final Dependency Audit
 
+> Historical record · last substantive revision `953257b` on 2026-11-26. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 **Historical baseline:** 2026-08-22
 
 The [Round 2 advisory register](ROUND_2_FINAL_ACCEPTANCE.md#r5-dependency-register) records the current November 2026 dependency audit and remediation. The remaining text describes the August baseline.

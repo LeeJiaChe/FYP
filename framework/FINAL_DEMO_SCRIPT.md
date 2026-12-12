@@ -1,5 +1,7 @@
 # Final 8–12 Minute Demo Script
 
+> Historical record · last substantive revision `953257b` on 2026-11-26. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 Use the [disposable interactive demo](../docs/DEPLOYMENT_AND_RECOVERY.md) immediately before rehearsal. Use the accounts in
 `DEMO_ACCOUNTS.md`; all schedules and people are prototype data.
 

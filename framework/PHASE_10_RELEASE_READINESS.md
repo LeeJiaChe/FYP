@@ -1,5 +1,7 @@
 # Phase 10 — Release Readiness
 
+> Historical record · last substantive revision `894926a` on 2026-08-22. See the [current product contract](APP_SPECIFICATION.md) and [current handoff](../docs/HANDOFF.md).
+
 **Status:** Release candidate verified by GitHub Actions on PostgreSQL 16 and Chromium.
 
 **Date:** 2026-08-22

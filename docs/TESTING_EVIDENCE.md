@@ -21,3 +21,13 @@ Interactive pinned Chromium exploration used a 390×844 Student window, 820×118
 - Preboarding physical presence alone does not end cancellation rights. A stale origin suspends new requests and retains prior entitlements until resolution.
 - The test fixture positions the already-active tracking Bus independently from the imminent Driver boarding assignment. Resource conflicts are tested intentionally in PostgreSQL.
 - Browser tests keep checking the complete journey, seat number, capacity, focus and actual departure invalidation. They confirm the reservation without a selectable seat grid.
+
+## Round 2 evidence
+
+The candidate adds an independent three-connection contention scenario, bounded stop correction and original arrival evidence, identity-card confirmation, same-request FULL retry and stale-service handling, account audit and reminder deduplication. The analytics test distinguishes observed terminal unserved demand, riders with interrupted journeys and unknown historical evidence. See [requirements traceability](ROUND_2_TRACEABILITY.md) for test names and boundaries.
+
+The PostgreSQL 17.12 rehearsal installs 17 migrations from scratch. It upgrades a representative seven-migration schema and the restored nine- and fourteen-migration checkpoints, preserves checksums, historic passenger evidence and both legacy assignment values, then verifies repeat deployment. The controlled failed-DDL scenario rolls back and recovers on a private fixture. A distinct restricted runtime login checks authentication, locks, route creation, student status history, reminder selection and public projection.
+
+Chromium evidence includes 320 and 390 px phone views, 820 × 1180 Driver portrait, 1180 × 820 landscape and desktop Admin. Interactive before and after captures remain local to the workspace. Fifty concurrent read requests from four browser contexts returned HTTP 200 on the loopback prototype. These probes used three authenticated contexts and one public context. [Browser audit](PRODUCT_EXPERIENCE.md)
+
+The [CI workflow](../.github/workflows/ci.yml) records clean install, generation and validation, scoped lint, clean and generated TypeScript checks, unit, architecture, PostgreSQL, rehearsal, production build, both dependency audits and the complete Chromium suite. Match the branch head SHA to the [Verification run](https://github.com/LeeJiaChe/FYP/actions/workflows/ci.yml?query=branch%3Afeature%2Fproduct-experience-v2) at review time.
