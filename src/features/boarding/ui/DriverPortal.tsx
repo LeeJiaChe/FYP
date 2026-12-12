@@ -57,16 +57,18 @@ interface DriverManifest {
     expectedDelayReason: string | null;
     standingCapacity: number;
   };
-  currentStop: { id: string; position: number; name: string; earliestDeparture: string | null } | null;
+  currentStop: { id: string; position: number; name: string; plannedDeparture: string; actualArrival: string | null; earliestDeparture: string | null } | null;
   stops: Array<{
     id: string;
     position: number;
     name: string;
+    plannedDeparture: string;
     actualArrival: string | null;
     actualDeparture: string | null;
     passedAt: string | null;
   }>;
   manifest: ManifestPassenger[];
+  nextEstimate: { at: string; source: "TIMETABLE" | "SIMULATED" } | null;
   pendingWalkIns: Array<{
     id: string;
     passengerName: string;
@@ -401,6 +403,8 @@ export default function DriverPortal({
 
   const nowMs = useOperationalClock(1_000);
   const earliestDeparture = manifest?.currentStop?.earliestDeparture;
+  const isFinalStop = manifest?.currentStop != null && manifest.currentStop.position === manifest.stops.length - 1;
+  const nextStop = manifest?.stops.find((stop) => !stop.actualArrival && !stop.actualDeparture && !stop.passedAt);
   const waitingToDepart = Boolean(earliestDeparture && nowMs < new Date(earliestDeparture).getTime());
 
   function primaryAction() {
@@ -415,7 +419,7 @@ export default function DriverPortal({
           <Play aria-hidden /> Start boarding
         </button>
       );
-    if (manifest.trip.status === "BOARDING")
+    if (manifest.trip.status === "BOARDING" || (manifest.currentStop && !isFinalStop && alightHere.length === 0))
       return (
         <button
           type="button"
@@ -453,7 +457,7 @@ export default function DriverPortal({
           onClick={() => setPendingProgress("DEPART_CURRENT_STOP")}
           className="driver-primary-action"
         >
-          <Route aria-hidden /> Depart {manifest.currentStop.name}
+          <Route aria-hidden /> {isFinalStop ? "Complete trip" : `Depart ${manifest.currentStop.name}`}
         </button>
       );
     return null;
@@ -478,8 +482,7 @@ export default function DriverPortal({
       <main id="main-content" className="driver-content">
         <header className="driver-trip-selector">
           <div>
-            <h1>Today&apos;s operation</h1>
-            <p>The server automatically resolves your current duty.</p>
+            <h1>Driver operations</h1>
           </div>
           <section className="driver-assignment-summary" aria-live="polite">
             {operation?.state === "MULTIPLE_ACTIVE_TRIPS" ? (
@@ -488,7 +491,7 @@ export default function DriverPortal({
                 <p>Multiple active assignments detected. Contact an administrator.</p>
               </div>
             ) : assignment ? (
-              <div>
+              <div className="driver-duty-line">
                 <span>
                   {operation?.currentTrip ? "Current assignment" : "Next assignment"}
                 </span>
@@ -500,7 +503,7 @@ export default function DriverPortal({
                   {formattedActivationTime
                     ? `${formattedActivationTime} boarding opens · `
                     : ""}
-                  {formattedDepartureTime} departure
+                  {formattedDepartureTime} scheduled departure
                 </small>
                 {operation?.reason === "SERVICE_UNCONFIRMED" && <p role="alert">Service is unconfirmed. Contact Admin.</p>}
                 {operation?.reason === "BUS_UNAVAILABLE" && <p role="alert">Assigned bus is unavailable or still in service. Contact Admin.</p>}
@@ -661,6 +664,13 @@ export default function DriverPortal({
                       </p>
                     </div>
                   </div>
+                  <dl className="driver-service-times">
+                    {nextStop && <div><dt>{nextStop.position === 0 ? "First stop" : "Next stop"}</dt><dd>{nextStop.name}</dd></div>}
+                    {manifest.nextEstimate && <div><dt>{manifest.nextEstimate.source === "SIMULATED" ? "Estimated · simulated GPS" : "Timetable estimate"}</dt><dd>{formatMytTime(manifest.nextEstimate.at)} MYT</dd></div>}
+                    {manifest.currentStop && <div><dt>Scheduled departure</dt><dd>{formatMytTime(manifest.currentStop.plannedDeparture)} MYT</dd></div>}
+                    {manifest.currentStop?.actualArrival && <div><dt>Actual arrival</dt><dd>{formatMytTime(manifest.currentStop.actualArrival)} MYT</dd></div>}
+                    {manifest.trip.expectedDelayMinutes > 0 && <div><dt>Reported delay</dt><dd>+{manifest.trip.expectedDelayMinutes} min</dd></div>}
+                  </dl>
                   <div className="driver-passenger-load">
                     <span>
                       <strong className="tabular-nums">
@@ -672,6 +682,7 @@ export default function DriverPortal({
                       <strong className="tabular-nums">{onBoard.length}</strong>{" "}
                       on board
                     </span>
+                    <span><strong className="tabular-nums">{alightHere.length}</strong> due to alight</span>
                   </div>
                   {manifest.trip.delayReason && (
                     <p className="delay-reason">{manifest.trip.delayReason}</p>
@@ -690,8 +701,7 @@ export default function DriverPortal({
                   </div>
                   {!terminal && (
                     <div className="driver-context-actions">
-                      {manifest.trip.status === "BOARDING" &&
-                        manifest.currentStop && (
+                      {manifest.currentStop && (!isFinalStop || alightHere.length > 0) && (
                           <button
                             type="button"
                             className="btn-secondary"
@@ -700,21 +710,13 @@ export default function DriverPortal({
                               setPendingProgress("DEPART_CURRENT_STOP")
                             }
                           >
-                            Depart stop
+                            {isFinalStop ? "Complete trip" : "Depart stop"}
                           </button>
                         )}
-                      {manifest.trip.status !== "BOARDING" &&
-                        manifest.currentStop && (
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            onClick={() => setScannerMode("BOARDING")}
-                          >
-                            <QrCode aria-hidden className="size-4" /> Scan
-                            boarding
-                          </button>
-                        )}
-                      {alightHere.length > 0 && (
+                      {manifest.currentStop && manifest.trip.status === "DEPARTED" && !isFinalStop && alightHere.length > 0 && (
+                        <button type="button" className="btn-secondary" onClick={() => setScannerMode("BOARDING")}><QrCode aria-hidden className="size-4" /> Scan boarding</button>
+                      )}
+                      {manifest.trip.status === "BOARDING" && alightHere.length > 0 && (
                         <button
                           type="button"
                           className="btn-secondary"
@@ -755,8 +757,8 @@ export default function DriverPortal({
                               {current
                                 ? "Current stop"
                                 : passed
-                                  ? "Completed"
-                                  : "Upcoming"}
+                                  ? `Departed ${formatMytTime(stop.actualDeparture ?? stop.passedAt!)}`
+                                  : `Scheduled ${formatMytTime(stop.plannedDeparture)}`}
                             </small>
                           </div>
                         </li>
@@ -965,12 +967,12 @@ export default function DriverPortal({
         }}
         title={
           pendingProgress === "DEPART_CURRENT_STOP"
-            ? "Depart current stop?"
+            ? isFinalStop ? "Complete this trip?" : "Depart current stop?"
             : "Arrive at next stop?"
         }
         message={
           pendingProgress === "DEPART_CURRENT_STOP"
-            ? "Boarding at this stop will close when the Trip departs."
+            ? isFinalStop ? "Confirm the shuttle has finished service at the terminal." : "Boarding at this stop will close when the Trip departs."
             : "Confirm that the shuttle has arrived at the next stop."
         }
         confirmText="Confirm progress"

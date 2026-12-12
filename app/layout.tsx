@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
+import "./product-experience.css";
 import { ThemeProvider, type ThemeId } from "@/lib/theme";
 import { Toaster } from "react-hot-toast";
 

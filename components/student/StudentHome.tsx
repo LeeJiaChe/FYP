@@ -2,16 +2,12 @@
 
 import {
   ArrowRight,
-  Bus,
-  Clock,
-  CreditCard,
-  MapPin,
   Navigation,
   Ticket,
 } from "lucide-react";
 
 import RestrictedBanner from "@/components/student/RestrictedBanner";
-import { selectStudentEtaBooking } from "@/features/bookings/ui/student-journey-presentation";
+import { isActiveBoardedJourney, selectStudentEtaBooking } from "@/features/bookings/ui/student-journey-presentation";
 import { StudentBookingEtaCard } from "@/features/eta/ui";
 import { formatMytDate, formatMytTime, getMytHour } from "@/shared/time/operational-time";
 
@@ -25,9 +21,12 @@ interface StudentHomeBooking {
   status: string;
   checkedInAt?: string | null;
   actualAlightedAt?: string | null;
+  actualBoardingStopDeparture?: string | null;
+  seatNumber?: number;
   boardingStopName?: string;
   dropOffStopName?: string;
   trip?: {
+    id?: string;
     departureTime?: string;
     status?: string;
     routeName?: string;
@@ -45,7 +44,7 @@ interface StudentHomeProps {
   defaultCreditScore: number;
   onPlanJourney: () => void;
   onViewJourneys: () => void;
-  onTrackShuttle: () => void;
+  onTrackShuttle: (tripId?: string) => void;
   onViewAccount: () => void;
   onOpenReservedPass: (booking: StudentHomeBooking) => void;
 }
@@ -87,180 +86,52 @@ export default function StudentHome({
   onOpenReservedPass,
 }: StudentHomeProps) {
   const timeSnapshot = new Date(currentTime);
-  const now = timeSnapshot.getTime();
-  const nextBooking = bookings
-    .filter((booking) => {
-      const departureTime = booking.trip?.departureTime;
-      return (
-        booking.status === "CONFIRMED" &&
-        departureTime != null &&
-        new Date(departureTime).getTime() > now
-      );
-    })
-    .sort(
-      (a, b) =>
-        new Date(a.trip?.departureTime ?? 0).getTime() -
-        new Date(b.trip?.departureTime ?? 0).getTime(),
-    )[0];
-  const etaBooking = selectStudentEtaBooking(bookings, now);
-  const nextDeparture = formatDeparture(nextBooking?.trip?.departureTime);
+  const journey = selectStudentEtaBooking(bookings, timeSnapshot.getTime());
+  const departure = formatDeparture(journey?.trip?.departureTime);
+  const boarded = journey ? isActiveBoardedJourney(journey) : false;
   const score = user?.creditScore ?? defaultCreditScore;
-  const fullName = user?.name?.trim() || "Student";
-  const greeting = greetingForHour(getMytHour(timeSnapshot));
 
   return (
-    <div className="student-home student-home-pilot">
-      <header className="student-home-hero">
-        <div className="student-home-hero-copy">
-          <p className="student-home-greeting">{greeting}</p>
-          <h1>{fullName}</h1>
-          <p className="student-home-context">Plan your campus journey.</p>
-        </div>
-
-        <div className="student-home-brand-cue" aria-label="TAR UMT campus shuttle">
-          <span aria-hidden="true"><Bus /></span>
-          <span>TAR UMT<br />Campus shuttle</span>
-        </div>
-
-        <div className="student-home-transit-visual" aria-hidden="true">
-          <span className="transit-node is-start" />
-          <span className="transit-line" />
-          <span className="transit-node" />
-          <span className="transit-line is-short" />
-          <span className="transit-node is-end" />
-          <span className="transit-shuttle"><Bus /></span>
-        </div>
-
-        {nextBooking && nextDeparture ? (
-          <button
-            type="button"
-            onClick={() => onOpenReservedPass(nextBooking)}
-            className="student-home-hero-action"
-          >
-            <span>
-              <small>Next journey</small>
-              <strong>{nextDeparture.time}</strong>
-            </span>
-            <ArrowRight aria-hidden="true" />
-          </button>
-        ) : (
-          <div className="student-home-hero-note">
-            <MapPin aria-hidden="true" />
-            <span>KL Main Campus</span>
-          </div>
-        )}
+    <div className="student-home student-overview">
+      <header className="student-overview-header">
+        <h1>{greetingForHour(getMytHour(timeSnapshot))}, {user?.name?.trim().split(/\s+/)[0] || "Student"}</h1>
+        <time dateTime={currentTime}>{formatMytDate(timeSnapshot, { weekday: "long", day: "numeric", month: "long" })}</time>
       </header>
+      <RestrictedBanner isBookingRestricted={isRestricted} onViewPenalties={onViewAccount} />
 
-      <RestrictedBanner
-        isBookingRestricted={isRestricted}
-        onViewPenalties={onViewAccount}
-      />
-
-      {etaBooking?.id && (
-        <section className="student-home-eta-section my-3" aria-label="Current or next journey arrival estimate">
-          <StudentBookingEtaCard bookingId={etaBooking.id} />
-        </section>
-      )}
-
-      <section className="student-home-primary" aria-labelledby="student-home-plan-title">
-        <div className="student-home-primary-copy">
-          <span className="student-home-primary-icon" aria-hidden="true"><Navigation /></span>
-          <div>
-            <h2 id="student-home-plan-title">Where would you like to go?</h2>
-            <p>Choose your stops, then compare scheduled shuttle departures.</p>
-          </div>
+      <section className="student-next-journey" aria-labelledby="student-next-journey-title">
+        <div className="student-next-heading">
+          <h2 id="student-next-journey-title">{boarded ? "Current journey" : "Next journey"}</h2>
+          {journey && <span className="badge badge-blue">{boarded ? "On board" : "Confirmed"}</span>}
         </div>
-
-        <button
-          type="button"
-          onClick={onPlanJourney}
-          className="student-home-route-picker"
-          aria-label="Choose boarding stop and destination"
-        >
-          <span className="route-picker-rail" aria-hidden="true">
-            <i />
-            <b />
-            <i />
-          </span>
-          <span className="route-picker-stop">
-            <small>Boarding</small>
-            <strong>Choose boarding stop</strong>
-          </span>
-          <span className="route-picker-stop">
-            <small>Destination</small>
-            <strong>Choose destination</strong>
-          </span>
-          <ArrowRight aria-hidden="true" />
-        </button>
-
-        <button type="button" onClick={onPlanJourney} className="student-home-primary-cta">
-          <span>Find a shuttle</span>
-          <span aria-hidden="true"><ArrowRight /></span>
-        </button>
+        {journey ? (
+          <>
+            <p className="student-next-route">{[journey.boardingStopName, journey.dropOffStopName].filter(Boolean).join(" → ") || journey.trip?.routeName || "Campus shuttle"}</p>
+            <div className="student-next-meta">
+              {departure && <time dateTime={departure.dateTime}>Scheduled pickup {departure.day}, {departure.time} MYT</time>}
+              {journey.seatNumber != null && <span>Seat {journey.seatNumber}</span>}
+            </div>
+            {journey.id && <section aria-label="Current or next journey arrival estimate"><StudentBookingEtaCard bookingId={journey.id} /></section>}
+            <button type="button" className="btn-primary student-next-action" onClick={() => boarded ? onTrackShuttle(journey.trip?.id) : onOpenReservedPass(journey)}>
+              {boarded ? <Navigation size={18} aria-hidden /> : <Ticket size={18} aria-hidden />}
+              {boarded ? "Track this journey" : "Open boarding pass"}
+            </button>
+          </>
+        ) : (
+          <>
+            <p role="status">{bookingsStatus === "loading" ? "Checking your journeys…" : bookingsStatus === "error" ? "Your next journey is temporarily unavailable." : activeJourneyCount ? "You have an open passenger request." : "No upcoming reservations."}</p>
+            <button type="button" className="btn-primary student-next-action" onClick={activeJourneyCount || bookingsStatus === "error" ? onViewJourneys : onPlanJourney}>
+              {activeJourneyCount || bookingsStatus === "error" ? "View journeys" : "Find a shuttle"} <ArrowRight size={18} aria-hidden />
+            </button>
+          </>
+        )}
       </section>
 
-      <section className="student-home-quick" aria-labelledby="student-home-quick-title">
-        <div className="student-home-quick-heading">
-          <h2 id="student-home-quick-title">Quick access</h2>
-          <p>Your most useful shuttle tools.</p>
-        </div>
-
-        <div className="student-home-quick-grid">
-          <button
-            type="button"
-            onClick={onViewJourneys}
-            className="student-home-quick-card journey-card"
-          >
-            <span className="quick-card-icon" aria-hidden="true"><Ticket /></span>
-            <span className="quick-card-copy">
-              <span className="quick-card-title-row">
-                <strong>My journeys</strong>
-                {bookingsStatus === "ready" && (
-                  <span className="quick-card-count tabular-nums">{activeJourneyCount}</span>
-                )}
-              </span>
-              {bookingsStatus === "loading" && <small>Checking your journeys</small>}
-              {bookingsStatus === "error" && <small>Journey status unavailable</small>}
-              {bookingsStatus === "ready" && nextBooking && nextDeparture && (
-                <span className="quick-journey-detail">
-                  <span>{nextBooking.trip?.routeName || nextBooking.trip?.route?.name || "Scheduled journey"}</span>
-                  <span><Clock aria-hidden="true" /> {nextDeparture.day}, {nextDeparture.time}</span>
-                </span>
-              )}
-              {bookingsStatus === "ready" && !nextBooking && (
-                <small>{activeJourneyCount ? `${activeJourneyCount} active request${activeJourneyCount === 1 ? "" : "s"}` : "No active journeys"}</small>
-              )}
-            </span>
-            <ArrowRight className="quick-card-arrow" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onTrackShuttle}
-            className="student-home-quick-card track-card"
-          >
-            <span className="quick-card-icon" aria-hidden="true"><Navigation /></span>
-            <span className="quick-card-copy">
-              <strong>Track shuttle</strong>
-              <small>Open the live trip view</small>
-            </span>
-            <ArrowRight className="quick-card-arrow" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onViewAccount}
-            className="student-home-quick-card credit-card"
-          >
-            <span className="quick-card-icon" aria-hidden="true"><CreditCard /></span>
-            <span className="quick-card-copy">
-              <strong>Passenger credit</strong>
-              <span className="quick-credit-value tabular-nums">{score}<small>/100</small></span>
-              <small>{isRestricted ? "Reservation restricted" : "Booking available"}</small>
-            </span>
-            <ArrowRight className="quick-card-arrow" aria-hidden="true" />
-          </button>
-        </div>
+      <section className="student-home-links" aria-label="Journey tools">
+        {journey && <button type="button" onClick={onPlanJourney}><span>Book another journey</span><ArrowRight size={17} aria-hidden /></button>}
+        <button type="button" onClick={onViewJourneys}><span>My journeys</span><small>{activeJourneyCount ? `${activeJourneyCount} active` : "View history"}</small><ArrowRight size={17} aria-hidden /></button>
+        <button type="button" onClick={() => onTrackShuttle()}><span>Track shuttle</span><ArrowRight size={17} aria-hidden /></button>
+        <button type="button" onClick={onViewAccount}><span>Passenger credit</span><small>{score} / 100</small><ArrowRight size={17} aria-hidden /></button>
       </section>
     </div>
   );

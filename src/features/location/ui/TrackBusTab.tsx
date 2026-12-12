@@ -2,6 +2,7 @@
 
 import { productPolicy } from "@/shared/config/policies";
 
+import { StudentBookingEtaCard } from "@/features/eta/ui";
 import { Navigation, Ticket } from "lucide-react";
 import BusLocationTracker from "./BusLocationTracker";
 import { resolveStudentTrackingState } from "@/features/trips/public";
@@ -11,6 +12,8 @@ import { useOperationalClock } from "@/shared/ui/useOperationalClock";
 interface TrackBusTabProps {
   trips: any[];
   trackedTrip: any;
+  preferredTripId?: string;
+  bookingId?: string;
   setTrackedTrip: (trip: any) => void;
   user?: any;
   onBrowseTrips: () => void;
@@ -19,6 +22,8 @@ interface TrackBusTabProps {
 export default function TrackBusTab({
   trips,
   trackedTrip,
+  preferredTripId,
+  bookingId,
   setTrackedTrip,
   user,
   onBrowseTrips,
@@ -32,7 +37,7 @@ export default function TrackBusTab({
         new Date(nowMs),
       ) !== "UNAVAILABLE",
   );
-  const selectedTrip = trackableTrips.find((trip) => trip.id === trackedTrip?.id) ?? null;
+  const selectedTrip = trackableTrips.find((trip) => trip.id === (trackedTrip?.id ?? preferredTripId)) ?? null;
   const selectedTrackingState = selectedTrip
     ? resolveStudentTrackingState(
         selectedTrip.status,
@@ -59,7 +64,7 @@ export default function TrackBusTab({
           value={selectedTrip?.id || ""}
           onChange={(e) => {
             const t = trackableTrips.find((x) => x.id === e.target.value);
-            setTrackedTrip(t || null);
+            setTrackedTrip(t || { id: "" });
           }}
           className="input-field"
         >
@@ -89,7 +94,8 @@ export default function TrackBusTab({
           </div>
 
           <aside className="tracking-detail">
-            <h3>Trip Details</h3>
+            {bookingId && <StudentBookingEtaCard bookingId={bookingId} />}
+            <h3>Trip details</h3>
 
             <dl className="tracking-detail-list">
               {[

@@ -20,6 +20,8 @@ import { useTrips } from "@/features/trips/ui";
 import { productPolicy } from "@/shared/config/policies";
 import type { CurrentUser } from "@/shared/ui/current-user";
 import { formatMytTime } from "@/shared/time/operational-time";
+import { useAuthoritativeRefresh } from "@/shared/ui/useAuthoritativeRefresh";
+import { selectStudentEtaBooking } from "./student-journey-presentation";
 import { useOperationalClock } from "@/shared/ui/useOperationalClock";
 
 import { AlertCircle, Bus, CheckCircle2, Home, Navigation, Ticket, UserRound } from "lucide-react";
@@ -36,7 +38,7 @@ function StudentTripSubscription({ tripId, onInvalidate }: {
 }
 
 export default function StudentPortal({ initialUser, initialTime, initialView = "home", demoMode }: { initialUser: CurrentUser; initialTime: string; initialView?: StudentView; demoMode: boolean }) {
-  const operationalNow = useOperationalClock();
+  const operationalNow = useOperationalClock(30_000, Date.parse(initialTime));
   const [activeTab, setActiveTab] = useState<StudentView>(initialView);
   const scrollViewportRef = useRef<HTMLElement>(null);
   const { user, fetchUser } = useCurrentUser(initialUser);
@@ -107,6 +109,17 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [selectedTrip]);
+
+  useAuthoritativeRefresh(() => {
+    if (activeTab === "account" || activeTab === "home") void fetchPenalties();
+    if (["home", "journeys", "track"].includes(activeTab)) { void fetchBookings(); void fetchWalkIns(); }
+    if (activeTab === "book" || activeTab === "track") void fetchTrips();
+  }, 15_000);
+
+  const trackedReservation = selectStudentEtaBooking(
+    trackedTrip ? myBookings.filter((booking) => booking.trip.id === trackedTrip.id) : myBookings,
+    operationalNow,
+  );
 
   const subscribedTripIds = new Set<string>([
     ...myBookings.filter((booking) => booking.status === "CONFIRMED").map((booking) => booking.trip.id),
@@ -434,13 +447,16 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
             user={user}
             bookings={myBookings}
             bookingsStatus={bookingsStatus}
-            currentTime={new Date(Math.max(operationalNow, new Date(initialTime).getTime())).toISOString()}
+            currentTime={new Date(operationalNow).toISOString()}
             activeJourneyCount={activeBookingsCount}
             isRestricted={isRestricted}
             defaultCreditScore={productPolicy.initialCredit}
             onPlanJourney={() => setActiveTab("book")}
             onViewJourneys={() => setActiveTab("journeys")}
-            onTrackShuttle={() => setActiveTab("track")}
+            onTrackShuttle={(tripId) => {
+              if (tripId) setTrackedTrip({ id: tripId });
+              setActiveTab("track");
+            }}
             onViewAccount={() => setActiveTab("account")}
             onOpenReservedPass={openReservedPass}
           />
@@ -497,6 +513,8 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
           <TrackBusTab
             trips={trips}
             trackedTrip={trackedTrip}
+            preferredTripId={trackedReservation?.trip.id}
+            bookingId={trackedReservation?.id}
             setTrackedTrip={setTrackedTrip}
             user={user}
             onBrowseTrips={() => setActiveTab("book")}

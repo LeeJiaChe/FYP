@@ -6,7 +6,7 @@ import { useTripRealtime } from "@/features/realtime/ui";
 import Navbar from "@/components/Navbar";
 import ConfirmModal from "@/components/ConfirmModal";
 import Modal from "@/components/Modal";
-import { DriversTab, useCurrentUser } from "@/features/identity/ui";
+import { DriversTab, StudentsTab, useCurrentUser } from "@/features/identity/ui";
 import { TripsTab, useTrips } from "@/features/trips/ui";
 import {
   resolveAdminMonitoredTripId,
@@ -50,15 +50,18 @@ type AdminView =
   | "routes"
   | "trips"
   | "drivers"
+  | "students"
   | "appeals"
   | "analytics";
 
 export default function AdminPortal({
   initialUser,
+  initialTime,
 }: {
   initialUser: CurrentUser;
+  initialTime: number;
 }) {
-  const operationalNow = useOperationalClock();
+  const operationalNow = useOperationalClock(30_000, initialTime);
   const { user } = useCurrentUser(initialUser);
   const { trips, fetchTrips } = useTrips();
   const [activeTab, setActiveTab] = useState<AdminView>("dashboard");
@@ -771,6 +774,9 @@ export default function AdminPortal({
       trip.status === "NOT_STARTED" &&
       new Date(trip.departureTime).getTime() >= operationalNow,
   );
+  const unresolvedTrips = trips.filter((trip) => ["SERVICE_UNCONFIRMED", "AWAITING_STAFFING"].includes(trip.serviceState));
+  const conflictingDuties = activeTrips.filter((trip) => activeTrips.some((other) =>
+    other.id !== trip.id && (other.busId === trip.busId || (trip.driverId && other.driverId === trip.driverId))));
   const attentionBuses = buses.filter((bus) => bus.status !== "ACTIVE");
   const adminNavigation: Array<{
     label: string;
@@ -799,7 +805,7 @@ export default function AdminPortal({
     },
     {
       label: "Passengers",
-      items: [{ id: "appeals", label: "Appeals", icon: CreditCard }],
+      items: [{ id: "students", label: "Students", icon: UserRound }, { id: "appeals", label: "Appeals", icon: CreditCard }],
     },
     {
       label: "Insights",
@@ -880,10 +886,9 @@ export default function AdminPortal({
             <div className="admin-dashboard animate-fade-in">
               <header className="admin-dashboard-header">
                 <div>
-                  <h1>What requires attention now</h1>
+                  <h1>Operations overview</h1>
                   <p>
-                    Live Trip state, upcoming work and passenger review queues
-                    from current system data.
+                    Current services, upcoming departures and items requiring action.
                   </p>
                 </div>
                 <time>
@@ -948,6 +953,14 @@ export default function AdminPortal({
                 </section>
                 <aside className="attention-queue">
                   <p>Attention queue</p>
+                  <button type="button" onClick={() => setActiveTab("trips")}>
+                    <span>Services needing confirmation or staffing</span>
+                    <strong className="tabular-nums">{unresolvedTrips.length}</strong>
+                  </button>
+                  {conflictingDuties.length > 0 && <button type="button" onClick={() => setActiveTab("live")}>
+                    <span>Active trips with an assignment conflict</span>
+                    <strong className="tabular-nums">{conflictingDuties.length}</strong>
+                  </button>}
                   <button type="button" onClick={() => setActiveTab("appeals")}>
                     <span>Pending appeals</span>
                     <strong className="tabular-nums">{pendingAppeals}</strong>
@@ -1133,6 +1146,8 @@ export default function AdminPortal({
               onEdit={handleDriver}
             />
           )}
+
+          {activeTab === "students" && <StudentsTab />}
 
           {activeTab === "appeals" && (
             <AppealsTab
@@ -1348,7 +1363,7 @@ export default function AdminPortal({
                 id="route-name"
                 type="text"
                 required
-                placeholder="Example: TAR UMT → Melati Utama"
+                placeholder="Example: Campus → Residence"
                 value={newRoute.name}
                 onChange={(e) =>
                   setNewRoute({ ...newRoute, name: e.target.value })
@@ -1988,11 +2003,13 @@ export default function AdminPortal({
       <Modal
         isOpen={cancelTripTarget !== null}
         onClose={() => setCancelTripTarget(null)}
-        title="Cancel Trip"
-        description="This action uses the existing cancellation workflow and requires a reason."
+        title={cancelTripTarget?.status === "NOT_STARTED" ? "Cancel trip" : "End this service"}
+        description={cancelTripTarget ? `${cancelTripTarget.routeName} · ${cancelTripTarget.busPlateNumber} · ${formatMytTime(cancelTripTarget.departureTime)} MYT` : undefined}
         maxWidth="sm"
       >
         <form onSubmit={submitCancelTrip} className="admin-form">
+          <p>Open passenger requests will close and affected students will be notified. Active riders receive an interruption outcome. Completed journeys remain in history.</p>
+          <label><input type="checkbox" required /> I confirm the listed service should end</label>
           <label>
             <span>Cancellation reason</span>
             <textarea

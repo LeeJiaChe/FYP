@@ -10,6 +10,7 @@ export default async function AdminPage() {
 
   return (
     <AdminPortal
+      initialTime={Date.now()}
       initialUser={{
         id: user.id,
         name: user.name,
