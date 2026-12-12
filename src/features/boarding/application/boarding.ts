@@ -1,3 +1,4 @@
+import { localStopEstimate } from "@/features/eta/public";
 import { earliestNormalDeparture } from "../domain/boarding-policy";
 import type {
   AlightingInput,
@@ -266,6 +267,12 @@ export async function getDriverManifest(
   const { trip, currentStop } = await mapFailure(() =>
     getDriverManifestRecord(actor, tripId, now),
   );
+  const stops = trip.tripStops.map((stop) => ({ ...stop, latitude: Number(stop.latitude), longitude: Number(stop.longitude) }));
+  const nextStop = stops.find((stop) => !stop.actualArrival && !stop.actualDeparture && !stop.passedAt);
+  const sample = trip.locationSamples[0];
+  const nextEstimate = nextStop && localStopEstimate({
+    ...trip, stops, sample: sample && { ...sample, latitude: Number(sample.latitude), longitude: Number(sample.longitude) },
+  }, nextStop, now, "arrival");
   const manifest = [
     ...trip.bookings.map((booking) => ({
       recordId: booking.id,
@@ -326,6 +333,7 @@ export async function getDriverManifest(
       passedAt: stop.passedAt,
     })),
     manifest,
+    nextEstimate: nextEstimate && nextEstimate.at >= now ? { at: nextEstimate.at, source: nextEstimate.source } : null,
     pendingWalkIns: selectCurrentStopPendingWalkIns(
       trip.walkInIntents,
       trip.id,

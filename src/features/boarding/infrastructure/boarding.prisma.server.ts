@@ -12,6 +12,8 @@ import { originServiceState, originRequestsSuspended } from "@/shared/domain/ori
 import { findPassengerEntitlementConflict, lockPassengerRecords, lockTripPassengerRecords } from "@/shared/db/passenger-entitlement.server";
 import { reconcileCredit } from "@/shared/db/student-credit.server";
 import { lockScheduleKey } from "@/shared/db/schedule-lock.server";
+import { notifyTripChange } from "@/shared/db/trip-change-notices.server";
+import { formatMytDateTime } from "@/shared/time/operational-time";
 import { prisma } from "@/shared/db/prisma.server";
 import { deriveJourneySegments } from "@/shared/domain/journey-segments";
 
@@ -494,7 +496,8 @@ async function expireWaitlistAtBoarding(transaction: Transaction, tripId: string
     await transaction.waitlistEntry.update({ where: { id: entry.id }, data: { status: "EXPIRED", outcomeReason } });
     await transaction.notification.create({ data: {
       userId: entry.studentId, type: "WAITLIST_EXPIRED", contextPath: "/student?view=journeys",
-      message: outcomeReason === "CREDIT_RESTRICTED" ? "Your waitlist expired at boarding while your credit was below the reservation threshold."
+      message: outcomeReason === "ACCOUNT_INACTIVE" ? "Your waitlist expired at boarding while your account was suspended."
+        : outcomeReason === "CREDIT_RESTRICTED" ? "Your waitlist expired at boarding while your credit was below the reservation threshold."
         : conflict ? "Your waitlist expired at boarding because of another confirmed journey."
           : "Boarding began before a seat could be assigned to your waitlist request.",
       deduplicationKey: `waitlist-expired:${entry.id}`,
@@ -605,6 +608,9 @@ export async function progressTripRecord(
         reason: `Continuing service at ${serviceTime.toISOString()}: ${input.reason}`, occurredAt: now,
       } });
       await promoteCompatibleWaitlistInTransaction(transaction, tripId, now, policy);
+      if (trip.serviceConfirmedFor?.getTime() !== serviceTime.getTime()) {
+        await notifyTripChange(transaction, tripId, `Service is confirmed to continue. Expected start ${formatMytDateTime(serviceTime)} MYT.`);
+      }
       return { trip: updated, autoAlighted: { reserved: 0, walkIn: 0 } };
     }
 
@@ -711,6 +717,12 @@ export async function progressTripRecord(
         where: { id: next.id },
         data: { actualArrival: now, boardingStartedAt: now },
       });
+      await transaction.tripStatusHistory.create({ data: {
+        tripId, affectedTripStopId: next.id, fromStatus: trip.status, toStatus: trip.status,
+        actorId: liveActor.id, reason: input.reason, occurredAt: now, operationalAction: "STOP_ARRIVED",
+        progressBefore: { actualArrival: null, boardingStartedAt: null },
+        progressAfter: { actualArrival: now.toISOString(), boardingStartedAt: now.toISOString() },
+      } });
       await expireWaitlistAtBoarding(transaction, tripId, next.id, now, policy);
       return { trip, currentTripStopId: next.id, autoAlighted: { reserved: 0, walkIn: 0 } };
     }
@@ -838,6 +850,7 @@ export async function getDriverManifestRecord(
       include: {
         route: { select: { name: true } },
         bus: { select: { plateNumber: true } },
+        locationSamples: { orderBy: { recordedAt: "desc" }, take: 1 },
         tripStops: { orderBy: { position: "asc" } },
         bookings: {
           where: { status: { in: ["CONFIRMED", "COMPLETED"] } },

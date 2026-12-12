@@ -3,7 +3,7 @@
 import SeatGrid from "@/components/SeatGrid";
 import { Activity, RefreshCw } from "lucide-react";
 import { AdminTripEtaPanel } from "@/features/eta/ui";
-import { formatMytTime } from "@/shared/time/operational-time";
+import { formatMytDateTime, formatMytTime } from "@/shared/time/operational-time";
 
 interface LiveMonitoringTabProps {
   trips: any[];
@@ -127,6 +127,18 @@ export default function LiveMonitoringTab({
                 ))}
               </dl>
           </aside>
+          <details className="live-operational-evidence">
+            <summary>Operational history</summary>
+            {liveTripDetails.operationalEvidence?.length ? <ul>{liveTripDetails.operationalEvidence.map((event: {
+              id: string; occurredAt: string; reason: string | null; toStatus: string; operationalAction: string | null;
+              actor: { name: string }; affectedTripStop: { stopName: string } | null;
+            }) => <li key={event.id}>
+              <strong>{event.operationalAction?.replaceAll("_", " ").toLowerCase() ?? event.toStatus.toLowerCase()}</strong>
+              {event.affectedTripStop && <span> · {event.affectedTripStop.stopName}</span>}
+              <small>{formatMytDateTime(event.occurredAt)} MYT · {event.actor.name}</small>
+              {event.reason && <p>{event.reason}</p>}
+            </li>)}</ul> : <p>No operational changes recorded for this trip.</p>}
+          </details>
         </div>
       ) : (
         <div className="live-operations-empty">

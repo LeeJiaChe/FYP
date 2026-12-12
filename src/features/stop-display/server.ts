@@ -24,8 +24,10 @@ export async function readStopBoard(requestedStop?: string, now = new Date()): P
       sample: location && { ...location, latitude: Number(location.latitude), longitude: Number(location.longitude) },
     }, stopsForEta[next.position]!, now, "arrival");
     const segment = trip.tripSegments.find(({ position }) => position === next.position);
+    const delayed = trip.delayMinutes > 0 || Boolean(trip.serviceConfirmedFor && trip.serviceConfirmedFor > trip.departureTime) ||
+      trip.tripStops.some((stop) => stop.position < next.position && stop.actualDeparture && stop.actualDeparture > stop.plannedDeparture);
     const status: ServiceStatus = boarding ? "Boarding" : origin === "SERVICE_UNCONFIRMED" ? "Unconfirmed"
-      : origin === "AWAITING_STAFFING" ? "Unavailable" : trip.delayMinutes > 0 ? "Delayed" : origin === "OPERATING" ? "Operating" : "Scheduled";
+      : origin === "AWAITING_STAFFING" ? "Unavailable" : delayed ? "Delayed" : origin === "OPERATING" ? "Operating" : "Scheduled";
     return [{
       destination: destination.stopName, direction: trip.route.direction, line: trip.route.line.code,
       status, scheduledAt: next.plannedDeparture.toISOString(),

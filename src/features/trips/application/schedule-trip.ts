@@ -13,6 +13,7 @@ import {
   createServiceBlockRecord,
   cancelTripRecord,
   findTripDetailRecord,
+  findTripOperationalEvidence,
   listTripRecords,
   listDriverOperationRecords,
   listServiceBlockRecords,
@@ -655,6 +656,7 @@ export async function getTripDetail(actor: TripActor, tripId: string) {
 
   return {
     ...shared,
+    ...(actor.role === "ADMIN" && { operationalEvidence: await findTripOperationalEvidence(trip.id) }),
     routeId: trip.routeId,
     busId: trip.busId,
     driverId: trip.driverId,
