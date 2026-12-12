@@ -1,4 +1,8 @@
-# Round 2 owner review handoff
+# Product acceptance handoff
+
+The interactive review started from `5ac22aa1931b555922c6562f508ec3363bb95352` ([accepted verification](https://github.com/LeeJiaChe/FYP/actions/runs/48968848117)). The reviewed application revision is `b4b2bd7d5a9c6046d7ede4c464b13a44493b732f`. The local owner report and gallery are in `test-results/product-acceptance/index.html`. See [testing evidence](TESTING_EVIDENCE.md) for the scope of this pass. Verify the documentation commit on the branch separately from the application revision.
+
+## Previous Round 2 handoff
 
 The owner review code revision is `98b38630c7750008a716f32f12ed41ddb2a5449c` on `feature/product-experience-v2`. Verify the published branch head against its exact [Verification run](https://github.com/LeeJiaChe/FYP/actions/workflows/ci.yml?query=branch%3Afeature%2Fproduct-experience-v2). Its Round 2 baseline was `96b16dc1253f99ade96e53913fcaba40dd843414`, which passed 280 unit, 21 architecture, 97 PostgreSQL integration and 26 Playwright tests. [Baseline verification](https://github.com/LeeJiaChe/FYP/actions/runs/48937632752)
 
