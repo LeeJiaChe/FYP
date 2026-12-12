@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { OperationsAnalyticsResponse } from "../../../src/features/analytics/contracts/analytics.schemas";
+import { summarizePassengerOutcomes } from "../../../src/features/analytics/domain/passenger-outcomes";
 import {
   buildAnalyticsSnapshot,
 } from "../../../src/features/analytics/domain/intelligence";
@@ -212,7 +213,7 @@ function trip(input: {
     tripSegments: [{ id: "segment-1", position: 0, reservedSeatSegmentsCount: 9, standingClaimsCount: 1 }],
     statusHistory: [],
     bookings: input.checkedIn === false ? [] : [{ id: "booking-1", status: "COMPLETED", checkedInAt: actual, actualAlightedAt: arrival, ...journeyStops }],
-    waitlistEntries: input.waitExpired ? [{ id: "wait-1", status: "EXPIRED", promotedBookingId: null, ...journeyStops }] : [],
+    waitlistEntries: input.waitExpired ? [{ id: "wait-1", status: "EXPIRED", outcomeReason: "BOARDING_CAPACITY_CLOSED", promotedBookingId: null, ...journeyStops }] : [],
     walkInIntents: [],
     walkInJourneys: [],
     locationSamples: [],
@@ -426,4 +427,23 @@ describe("Operations Intelligence snapshot and signals", () => {
     assert.equal(formatAnalyticsDelta(4, ""), "+4 vs previous period");
     assert.equal(formatAnalyticsDelta(-2, " min"), "-2 min vs previous period");
   });
+});
+
+it("classifies evidence consistently across passenger channels and excludes ambiguous legacy outcomes", () => {
+  const service = trip({ checkedIn: true, waitExpired: true, status: "CANCELLED", actualDeparture: "2026-09-04T16:29:00.000Z" });
+  const boarding = service.bookings[0]!;
+  service.bookings[0] = { ...boarding, status: "INTERRUPTED", studentId: "boarded", actualAlightedAt: null };
+  service.waitlistEntries[0] = { ...service.waitlistEntries[0]!, studentId: "unserved" };
+  service.waitlistEntries.push({ ...service.waitlistEntries[0]!, id: "old", studentId: "legacy", outcomeReason: null });
+  service.walkInIntents.push({ ...service.waitlistEntries[0]!, id: "attempt", status: "REJECTED_FULL", outcomeReason: "FINAL_CAPACITY_REJECTION" });
+  service.walkInJourneys.push({ ...boarding, id: "historic-alternate", studentId: "boarded", status: "BOARDED", boardedAt: boarding.checkedInAt! });
+  service.bookings.push({ ...boarding, id: "late", studentId: "late", status: "NO_SHOW", checkedInAt: null, outcomeReason: "LATE_PROMOTION_EXEMPT" });
+  const outcomes = summarizePassengerOutcomes([service]);
+  assert.equal(outcomes.interruptedJourneys, 1);
+  assert.equal(outcomes.unservedCapacity, 1);
+  assert.equal(outcomes.unknownLegacyDemand, 1);
+  assert.equal(outcomes.inferredRiderSegments, 1);
+  assert.equal(outcomes.earlyDepartures, 1);
+  assert.equal(outcomes.latePromotionExempt, 1);
+  assert.equal(outcomes.chargeableNoShows, 0);
 });

@@ -1,3 +1,4 @@
+import type { summarizePassengerOutcomes } from "../domain/passenger-outcomes";
 import { z } from "zod";
 import type { OperationalInsight } from "../domain/metrics";
 
@@ -155,6 +156,7 @@ export interface OperationsAnalyticsResponse {
   };
   readonly availableLines: readonly AvailableLineFilterOption[];
   readonly overview: AnalyticsOverview;
+  readonly passengerOutcomes?: ReturnType<typeof summarizePassengerOutcomes>;
   readonly linePerformance: readonly LinePerformanceRow[];
   readonly hourlyRidership: readonly HourlyRidershipRow[];
   readonly demandPressure: readonly DemandPressureRow[];

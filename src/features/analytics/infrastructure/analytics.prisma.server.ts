@@ -146,6 +146,9 @@ export interface OperationsAnalyticsRawData {
     bookings: Array<{
       id: string;
       status: string;
+      studentId?: string;
+      outcomeReason?: string | null;
+      penalty?: { status: string } | null;
       checkedInAt: Date | null;
       actualAlightedAt: Date | null;
       boardingTripStop: { stopCode: string; stopName: string; position: number };
@@ -171,7 +174,10 @@ export interface OperationsAnalyticsRawData {
     walkInJourneys: Array<{
       id: string;
       status: string;
+      studentId?: string;
+      outcomeReason?: string | null;
       boardedAt: Date;
+      actualAlightedAt?: Date | null;
       boardingTripStop: { stopCode: string; stopName: string; position: number };
       dropOffTripStop: { stopCode: string; stopName: string; position: number };
     }>;
@@ -284,6 +290,9 @@ export async function fetchOperationsAnalyticsRawData(
             id: true,
             status: true,
             checkedInAt: true,
+            studentId: true,
+            outcomeReason: true,
+            penalties: { take: 1, select: { status: true } },
             actualAlightedAt: true,
             boardingTripStop: {
               select: { stopCode: true, stopName: true, position: true },
@@ -327,6 +336,9 @@ export async function fetchOperationsAnalyticsRawData(
             id: true,
             status: true,
             boardedAt: true,
+            studentId: true,
+            outcomeReason: true,
+            actualAlightedAt: true,
             boardingTripStop: {
               select: { stopCode: true, stopName: true, position: true },
             },
@@ -368,7 +380,7 @@ export async function fetchOperationsAnalyticsRawData(
       standingClaimsCount: segment._count.standingClaims,
     })),
     statusHistory: t.statusHistory,
-    bookings: t.bookings,
+    bookings: t.bookings.map(({ penalties, ...booking }) => ({ ...booking, penalty: penalties[0] ?? null })),
     waitlistEntries: t.waitlistEntries,
     walkInIntents: t.walkInIntents,
     walkInJourneys: t.walkInJourneys,

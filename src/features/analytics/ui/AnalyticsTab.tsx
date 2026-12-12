@@ -361,8 +361,8 @@ export default function AnalyticsTab() {
           <span>Direction</span>
           <select value={selectedDirection} onChange={(event) => setSelectedDirection(event.target.value)}>
             <option value="">Both directions</option>
-            <option value="OUTBOUND">Outbound · from TAR UMT</option>
-            <option value="INBOUND">Inbound · to TAR UMT</option>
+            <option value="OUTBOUND">Outbound</option>
+            <option value="INBOUND">Inbound</option>
           </select>
         </label>
       </section>
@@ -559,8 +559,27 @@ export default function AnalyticsTab() {
                 <div><span>Reservation → attendance outcomes</span><strong>{snapshot.passengerBehaviour.eligibleBookingOutcomes}</strong><small>finalized sample</small></div>
                 <div><span>No-show rate</span><strong>{formatRate(snapshot.passengerBehaviour.noShowRate)}</strong><small>{analytics.overview.noShowCount} no-shows</small></div>
                 <div><span>Waitlist promotion</span><strong>{formatRate(snapshot.passengerBehaviour.waitlistPromotionRate)}</strong><small>{snapshot.passengerBehaviour.finalizedWaitlistOutcomes} finalized outcomes</small></div>
-                <div><span>Unserved demand</span><strong>{snapshot.passengerBehaviour.unservedDemand}</strong><small>expired waitlist + rejected full</small></div>
+                <div><span>Unserved demand</span><strong>{snapshot.passengerBehaviour.unservedDemand}</strong><small>Distinct riders with evidenced capacity rejection</small></div>
               </div>
+              {analytics.passengerOutcomes && <details className="oi-outcomes">
+                <summary>Passenger and departure evidence</summary>
+                {analytics.passengerOutcomes.tripsWithEvidence === 0 ? <p>Insufficient passenger evidence for these filters.</p> : <dl>
+                  {[
+                    ["Seats issued", analytics.passengerOutcomes.bookedJourneys],
+                    ["Completed journeys", analytics.passengerOutcomes.completedJourneys],
+                    ["Interrupted journeys", analytics.passengerOutcomes.interruptedJourneys],
+                    ["Voluntary withdrawals", analytics.passengerOutcomes.voluntaryWithdrawals],
+                    ["Service-caused cancellations", analytics.passengerOutcomes.serviceCausedCancellations],
+                    ["Restricted requests", analytics.passengerOutcomes.restrictedRequests],
+                    ["Chargeable no-shows", analytics.passengerOutcomes.chargeableNoShows],
+                    ["Late-promotion exemptions", analytics.passengerOutcomes.latePromotionExempt],
+                    ["Corrected or overturned no-shows", analytics.passengerOutcomes.correctedNoShows],
+                  ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                </dl>}
+                {analytics.overview.actualDepartureSamples === 0 ? <p>Insufficient actual departure evidence.</p> : <p>Recorded origin departures: {analytics.passengerOutcomes.earlyDepartures} early, {analytics.passengerOutcomes.onTimeDepartures} on time, {analytics.passengerOutcomes.delayedDepartures} delayed.</p>}
+                <p>{analytics.passengerOutcomes.departedSegmentCapacity > 0 ? `${analytics.passengerOutcomes.inferredRiderSegments} of ${analytics.passengerOutcomes.departedSegmentCapacity} place-segments inferred from boarding, alighting and recorded departures.` : "Insufficient recorded segment departures for inferred occupancy."}</p>
+                <p>Seat-segment claims describe current allocations. Historical claims released before boarding cannot be reconstructed from this view.{analytics.passengerOutcomes.unknownLegacyDemand > 0 && ` ${analytics.passengerOutcomes.unknownLegacyDemand} legacy outcomes have no capacity reason and are excluded from unserved demand.`}</p>
+              </details>}
             </section>
           </div>
 

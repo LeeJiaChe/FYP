@@ -31,6 +31,7 @@ import {
   noShowRows,
   utilizationRows,
 } from "../infrastructure/analytics.prisma.server";
+import { passengerOutcomesForTrip, summarizePassengerOutcomes } from "../domain/passenger-outcomes";
 import { forbidden, validationError } from "@/shared/application/application-error";
 import { systemClock, type Clock } from "@/shared/time/clock";
 import { getMytHour } from "@/shared/time/operational-time";
@@ -171,9 +172,8 @@ export async function getOperationsAnalytics(
     }
 
     // Boarded passengers (Checked-in Bookings + WalkInJourneys)
-    const boardedReserved = trip.bookings.filter((b) => b.checkedInAt !== null).length;
-    const boardedWalkIn = trip.walkInJourneys.length;
-    const tripBoarded = boardedReserved + boardedWalkIn;
+    const { riders, unserved } = passengerOutcomesForTrip(trip);
+    const tripBoarded = riders.length;
     overviewAcc.boardedPassengers += tripBoarded;
 
     // Hourly Ridership (MYT)
@@ -218,24 +218,18 @@ export async function getOperationsAnalytics(
       }
     }
 
-    const expiredStudents = new Set<string>();
     for (const w of trip.waitlistEntries) {
       overviewAcc.waitlistEntriesCount++;
       if (w.status === "EXPIRED") {
         overviewAcc.waitlistExpired++;
-        if (!w.outcomeReason || w.outcomeReason === "BOARDING_CAPACITY_CLOSED") expiredStudents.add(w.studentId ?? w.id);
       } else if (w.status === "PROMOTED") {
         overviewAcc.waitlistPromotedCount++;
       } else if (w.status === "WAITING") {
         overviewAcc.currentWaitingCount++;
       }
     }
-    const fullStudents = new Set(trip.walkInIntents.filter((intent) =>
-      intent.status === "REJECTED_FULL" && (intent.outcomeReason === "FINAL_CAPACITY_REJECTION" ||
-        (!intent.outcomeReason && trip.status === "ARRIVED")),
-    ).map((intent) => intent.studentId ?? intent.id));
-    overviewAcc.walkInsRejectedFull += fullStudents.size;
-    overviewAcc.unservedDemand += expiredStudents.size + fullStudents.size;
+    overviewAcc.walkInsRejectedFull += unserved.filter(({ kind }) => kind === "standing").length;
+    overviewAcc.unservedDemand += unserved.length;
   }
 
   // 1. Line Performance Aggregations
@@ -275,8 +269,8 @@ export async function getOperationsAnalytics(
         }
         if (isCompleted) acc.completedTrips++;
 
-        acc.boardedPassengers +=
-          trip.bookings.filter((b) => b.checkedInAt !== null).length + trip.walkInJourneys.length;
+        const { riders, unserved } = passengerOutcomesForTrip(trip);
+        acc.boardedPassengers += riders.length;
 
         if (isReliabilityEligibleTrip(trip, false)) {
           const originStop = trip.tripStops[0];
@@ -307,19 +301,9 @@ export async function getOperationsAnalytics(
           }
         }
 
-        const expiredStudents = new Set<string>();
-        for (const w of trip.waitlistEntries) {
-          if (w.status === "EXPIRED") {
-            acc.waitlistExpired++;
-            if (!w.outcomeReason || w.outcomeReason === "BOARDING_CAPACITY_CLOSED") expiredStudents.add(w.studentId ?? w.id);
-          }
-        }
-        const fullStudents = new Set(trip.walkInIntents.filter((intent) =>
-          intent.status === "REJECTED_FULL" && (intent.outcomeReason === "FINAL_CAPACITY_REJECTION" ||
-            (!intent.outcomeReason && trip.status === "ARRIVED")),
-        ).map((intent) => intent.studentId ?? intent.id));
-        acc.walkInsRejectedFull += fullStudents.size;
-        acc.unservedDemand += expiredStudents.size + fullStudents.size;
+        acc.waitlistExpired += trip.waitlistEntries.filter(({ status }) => status === "EXPIRED").length;
+        acc.walkInsRejectedFull += unserved.filter(({ kind }) => kind === "standing").length;
+        acc.unservedDemand += unserved.length;
       }
 
       const detail: LineDirectionDetail = {
@@ -493,8 +477,7 @@ export async function getOperationsAnalytics(
         }
       }
 
-      busBoarded +=
-        trip.bookings.filter((b) => b.checkedInAt !== null).length + trip.walkInJourneys.length;
+      busBoarded += passengerOutcomesForTrip(trip).riders.length;
     }
 
     return {
@@ -598,6 +581,7 @@ export async function getOperationsAnalytics(
     },
     availableLines,
     overview,
+    passengerOutcomes: summarizePassengerOutcomes(raw.trips),
     linePerformance: linePerformanceList,
     hourlyRidership,
     demandPressure,

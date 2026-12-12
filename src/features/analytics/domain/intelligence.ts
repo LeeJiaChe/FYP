@@ -1,3 +1,4 @@
+import { passengerOutcomesForTrip } from "./passenger-outcomes";
 import { createHash } from "node:crypto";
 
 import { evaluateAdjacentBusTransition } from "@/features/trips/public";
@@ -186,12 +187,9 @@ function buildTimeBuckets(trips: readonly RawTrip[]): TimeBucketIntelligenceRow[
       reservedSeatSegments: 0,
       seatedCapacitySegments: 0,
     };
-    const boardedPassengers = row.boardedPassengers +
-      trip.bookings.filter((booking) => booking.checkedInAt !== null).length +
-      trip.walkInJourneys.length;
-    const unservedDemand = row.unservedDemand +
-      trip.waitlistEntries.filter((entry) => entry.status === "EXPIRED").length +
-      trip.walkInIntents.filter((intent) => intent.status === "REJECTED_FULL").length;
+    const { riders, unserved } = passengerOutcomesForTrip(trip);
+    const boardedPassengers = row.boardedPassengers + riders.length;
+    const unservedDemand = row.unservedDemand + unserved.length;
     let operatedTrips = row.operatedTrips;
     let reservedSeatSegments = row.reservedSeatSegments;
     let seatedCapacitySegments = row.seatedCapacitySegments;
@@ -256,23 +254,12 @@ function buildOriginDestination(trips: readonly RawTrip[]): OriginDestinationRow
 
   for (const trip of trips) {
     if (isAdministrativeCleanupTrip(trip)) continue;
-    for (const booking of trip.bookings) {
-      if (booking.checkedInAt) {
-        add(trip, booking.boardingTripStop, booking.dropOffTripStop, "boardedReserved");
-      }
+    const { riders, unserved } = passengerOutcomesForTrip(trip);
+    for (const { kind, record } of riders) {
+      add(trip, record.boardingTripStop, record.dropOffTripStop, kind === "reserved" ? "boardedReserved" : "boardedWalkIn");
     }
-    for (const journey of trip.walkInJourneys) {
-      add(trip, journey.boardingTripStop, journey.dropOffTripStop, "boardedWalkIn");
-    }
-    for (const entry of trip.waitlistEntries) {
-      if (entry.status === "EXPIRED") {
-        add(trip, entry.boardingTripStop, entry.dropOffTripStop, "unservedDemand");
-      }
-    }
-    for (const intent of trip.walkInIntents) {
-      if (intent.status === "REJECTED_FULL") {
-        add(trip, intent.boardingTripStop, intent.dropOffTripStop, "unservedDemand");
-      }
+    for (const { record } of unserved) {
+      add(trip, record.boardingTripStop, record.dropOffTripStop, "unservedDemand");
     }
   }
   return [...rows.values()].sort(
