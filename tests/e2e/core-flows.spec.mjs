@@ -83,12 +83,21 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   const bookingArticle = page.getByRole("article").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" });
   await expect(bookingArticle).toBeVisible();
 
+  const admin = await browser.newPage();
+  await login(admin, "admin1@admin.tarc.edu.my", "admin1");
+  await admin.getByRole("button", { name: "Live Operations", exact: true }).click();
+  const monitor = admin.getByLabel(/Select Active Trip to Monitor/);
+  const boardingService = monitor.locator("option").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" });
+  await expect(boardingService).toHaveCount(0);
+
   const driver = await browser.newPage();
   await login(driver, "driver1@tarumt.edu.my");
   await expect(driver.getByText("Current assignment", { exact: true })).toBeVisible();
   await expect(driver.getByText("TAR UMT → Wangsa Maju Section 2", { exact: true }).first()).toBeVisible();
   await driver.getByRole("button", { name: "Start boarding" }).click();
   await expect(driver.getByRole("heading", { name: /Current stop: TAR UMT Gate 7 \/ East Campus/ })).toBeVisible();
+  await expect(boardingService).toHaveCount(1, { timeout: 18_000 });
+  await monitor.selectOption(await boardingService.getAttribute("value"));
 
   const tokenResponse = page.waitForResponse((response) => response.url().endsWith("/qr-token"));
   await page.getByRole("button", { name: /Reserved Pass/ }).click();
@@ -112,6 +121,8 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await submitToken();
   await expect(scanner.getByText("Already boarded", { exact: true })).toBeVisible();
   await expect(scanner.getByText("Boarding recorded", { exact: true })).toHaveCount(0);
+  await expect(admin.getByRole("term").filter({ hasText: "Checked-in" }).locator("..").getByRole("definition")).toHaveText("1");
+  await admin.close();
   await driver.close();
   await page.close();
 });

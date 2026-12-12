@@ -26,6 +26,7 @@ import {
   isoToMytLocalDateTime,
   mytLocalDateTimeToIso,
 } from "@/shared/time/operational-time";
+import { useAuthoritativeRefresh } from "@/shared/ui/useAuthoritativeRefresh";
 import { useOperationalClock } from "@/shared/ui/useOperationalClock";
 
 import {
@@ -69,6 +70,13 @@ export default function AdminPortal({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [activeTab]);
+  const showTripOperations = activeTab === "dashboard" || activeTab === "live" || activeTab === "trips";
+  useAuthoritativeRefresh(() => { void fetchTrips(); }, 12_000, showTripOperations);
+  useEffect(() => {
+    if (activeTab !== "live" && activeTab !== "trips") return;
+    const query = window.setTimeout(() => { void fetchTrips(); }, 0);
+    return () => window.clearTimeout(query);
+  }, [activeTab, fetchTrips]);
   const adminMenuButtonRef = useRef<HTMLButtonElement>(null);
   const adminSidebarRef = useRef<HTMLElement>(null);
 
