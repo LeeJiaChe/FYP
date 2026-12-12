@@ -101,6 +101,13 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   const boardingService = monitor.locator("option").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" });
   await expect(boardingService).toHaveCount(0);
 
+  const standing = await browser.newPage();
+  await login(standing, "student8@student.tarc.edu.my");
+  await openJourney(standing, "TAR UMT → Wangsa Maju Section 2");
+  const standingToken = standing.waitForResponse((response) => response.url().endsWith("/pass"));
+  await standing.getByRole("button", { name: "Generate Walk-in Pass" }).click();
+  const walkIn = await (await standingToken).json();
+
   const driver = await browser.newPage();
   await login(driver, "driver1@tarumt.edu.my");
   await expect(driver.getByText("Current assignment", { exact: true })).toBeVisible();
@@ -122,9 +129,9 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
 
   await driver.getByRole("button", { name: "Scan boarding pass" }).click();
   const scanner = driver.getByRole("dialog", { name: "Boarding Pass Scanner" });
-  const submitToken = async () => {
+  const submitToken = async (credential = token) => {
     await scanner.getByText("Development / Demo fallback: paste pass token").click();
-    await scanner.getByLabel("Development token fallback").fill(token);
+    await scanner.getByLabel("Development token fallback").fill(credential);
     await scanner.getByRole("button", { name: "Validate fallback token" }).click();
   };
   await submitToken();
@@ -143,6 +150,18 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await expect(exit.getByText(/exit scan at your destination/)).toBeVisible();
   await expect(exit.getByText("Seat 2")).toBeVisible();
   await expect(exit.getByText("Standing request")).toHaveCount(0);
+  await scanner.getByRole("button", { name: "Continue scanning" }).click();
+  await submitToken(walkIn.token);
+  await expect(scanner.getByText("Boarding recorded", { exact: true })).toBeVisible();
+  await expect(standing.getByText("Walk-in · BOARDED")).toBeVisible({ timeout: 18_000 });
+  await expect(standing.getByText(/Boarding not guaranteed/)).toHaveCount(0);
+  await scanner.getByRole("button", { name: "Close dialog" }).click();
+  for (const portal of [driver, admin]) {
+    await portal.getByRole("button", { name: "Timetable", exact: true }).click();
+    const trip = portal.getByRole("article").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" }).first();
+    await expect(trip).toContainText("Boarded 2");
+  }
+  await standing.close();
   await admin.close();
   await driver.close();
   await page.close();

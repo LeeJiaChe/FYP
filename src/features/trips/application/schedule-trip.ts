@@ -302,12 +302,12 @@ export async function listTrips(
       (booking) => booking.status === "CONFIRMED",
     ).length;
     const boardedReserved = trip.bookings.filter(
-      (booking) => booking.status === "CONFIRMED" && booking.checkedInAt,
+      (booking) => booking.checkedInAt != null,
     ).length;
     const noShow = trip.bookings.filter((booking) => booking.status === "NO_SHOW").length;
-    const walkInBoarded = trip.walkInJourneys.filter(
-      (journey) => journey.status === "BOARDED",
-    ).length;
+    // The timetable reports cumulative admissions, including riders who
+    // have since alighted. Only admitted intents have a WalkInJourney.
+    const walkInBoarded = trip.walkInJourneys.length;
     const waitlistWaiting = trip.waitlistEntries.filter(
       (entry) => entry.status === "WAITING",
     ).length;

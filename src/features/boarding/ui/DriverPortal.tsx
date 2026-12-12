@@ -25,6 +25,7 @@ import MotionSurface from "@/components/MotionSurface";
 import Navbar from "@/components/Navbar";
 import { useCurrentUser } from "@/features/identity/ui";
 import { operationalProgressLabel } from "@/features/trips/public";
+import { useAuthoritativeRefresh } from "@/shared/ui/useAuthoritativeRefresh";
 import { TripsTab, useTrips } from "@/features/trips/ui";
 import type { CurrentUser } from "@/shared/ui/current-user";
 import { useOperationalClock } from "@/shared/ui/useOperationalClock";
@@ -146,6 +147,7 @@ export default function DriverPortal({
     "BOARDING" | "ALIGHTING" | null
   >(null);
   const [view, setView] = useState<"trip" | "manifest" | "timetable">("trip");
+  useAuthoritativeRefresh(() => { void fetchTrips(); }, 12_000, view === "timetable");
   const [secondaryOpen, setSecondaryOpen] = useState(false);
   const [dialog, setDialog] = useState<DriverDialog>(null);
   const [delayMinutes, setDelayMinutes] = useState("0");
@@ -304,7 +306,7 @@ export default function DriverPortal({
     }
   }
 
-  const loading = userLoading || loadingTrips || operationLoading;
+  const loading = userLoading || (loadingTrips && trips.length === 0) || operationLoading;
   const boardNow =
     manifest?.manifest.filter(
       (passenger) => !passenger.boarded && passenger.expectedToBoardHere,
@@ -544,7 +546,7 @@ export default function DriverPortal({
             type="button"
             className={view === "timetable" ? "active" : ""}
             aria-current={view === "timetable" ? "page" : undefined}
-            onClick={() => setView("timetable")}
+            onClick={() => { setView("timetable"); void fetchTrips(); }}
           >
             <Calendar aria-hidden /> Timetable{" "}
           </button>

@@ -111,7 +111,7 @@ export default function TripsTab({
                       </span>
                       <small>
                         Reserved {trip.stats?.confirmedReserved ?? 0} · Boarded{" "}
-                        {trip.stats?.boardedReserved ?? 0} · Waiting{" "}
+                        {(trip.stats?.boardedReserved ?? 0) + (trip.stats?.walkInBoarded ?? 0)} · Waiting{" "}
                         {trip.stats?.waitlistWaiting ?? 0}
                       </small>
                     </div>
