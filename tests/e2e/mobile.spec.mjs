@@ -21,6 +21,15 @@ test("student core flow fits 320 px and keeps reservation confirmation keyboard 
       .map((element) => element.getAttribute("class") || element.tagName);
     return { clientWidth, scrollWidth, elements };
   })).toBeNull();
+  const notifications = page.getByRole("button", { name: /^Notifications/ });
+  await notifications.click();
+  const inbox = page.getByRole("region", { name: "Notifications" });
+  await expect(inbox).toBeVisible();
+  const inboxBounds = await inbox.boundingBox();
+  expect(inboxBounds.x).toBeGreaterThanOrEqual(0);
+  expect(inboxBounds.x + inboxBounds.width).toBeLessThanOrEqual(320);
+  await notifications.click();
+  await expect(inbox).toBeHidden();
   await page.getByRole("button", { name: "Book", exact: true }).click();
   const response = await page.request.get("/api/routes");
   const { routes } = await response.json();

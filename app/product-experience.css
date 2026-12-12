@@ -1,5 +1,6 @@
 .student-overview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 46rem;
   margin: 0 auto;
@@ -12,6 +13,7 @@
 .student-overview-header time { color: var(--text-secondary); font-size: .86rem; }
 .student-next-journey {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: .85rem;
   padding: clamp(1rem, 4vw, 1.6rem);
@@ -136,3 +138,15 @@
 .student-eta-time { margin-top: .45rem; }
 .student-eta-time strong { color: var(--text); font-size: 1.13rem; font-variant-numeric: tabular-nums; }
 .student-eta-source { margin-top: .45rem; border-top: 1px solid var(--border); padding-top: .4rem; font-size: .74rem; }
+
+@media (max-width: 540px) {
+  #notification-menu {
+    position: fixed;
+    inset: 3.65rem .75rem auto;
+    width: auto;
+    max-height: min(75dvh, 26rem);
+    overflow-y: auto;
+  }
+  .student-shell > .student-content { min-inline-size: 0; }
+  .student-overview > * { min-inline-size: 0; }
+}
