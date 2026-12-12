@@ -20,7 +20,9 @@ void withDisposablePostgres(async ({ environment }) => {
   const env = environment();
   await verifyTestDatabaseEnvironment(env);
   runFixtureCommand(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], env);
-  runFixtureCommand(process.execPath, ["--import", "tsx", "prisma/seed.ts"], env);
+  const demo = process.argv.includes("--demo");
+  runFixtureCommand(process.execPath, ["--import", "tsx", "prisma/seed.ts"],
+    demo ? { ...env, FYP_EXTENDED_DEMO_FIXTURES: "true" } : env);
 
   const port = await selectLoopbackPort();
   let realtimePort = await selectLoopbackPort();
@@ -39,7 +41,7 @@ void withDisposablePostgres(async ({ environment }) => {
     NEXT_PUBLIC_DEMO_MODE: "true",
     DEMO_STUDENT_PASSWORD_LOGIN_ENABLED: "true",
   };
-  if (!process.argv.includes("--demo")) {
+  if (!demo) {
     runFixtureCommand(process.execPath, ["node_modules/@playwright/test/cli.js", "test"], environmentForApp);
     return;
   }

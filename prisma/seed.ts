@@ -119,7 +119,7 @@ async function createDemoTrip(transaction: Prisma.TransactionClient, input: {
   return trip;
 }
 
-async function seedFixtures(prisma: Prisma.TransactionClient) {
+async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: boolean) {
   console.log("Resetting final prototype demo data...");
   await resetDemoData(prisma);
 
@@ -597,7 +597,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
     [pvInbound.id, bus1.id, driver2.id, 2.5],
     [wangsaOutbound.id, bus2.id, driver2.id, 26],
     [wangsaInbound.id, bus1.id, driver1.id, 29],
-    [pvInbound.id, bus2.id, driver2.id, -3],
+    [pvInbound.id, bus2.id, driver2.id, extendedDemo ? -53 : -3],
     [wangsaOutbound.id, bus2.id, driver1.id, 5 / 60],
     [terataiInbound.id, bus2.id, driver1.id, 6],
     [terataiOutbound.id, bus2.id, driver2.id, 8],
@@ -618,6 +618,19 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
         ? { blockId: prototypeBlock.id, blockSequence: index + 1 }
         : {}),
     }));
+  }
+
+  if (extendedDemo) {
+    await prisma.bus.create({
+      data: {
+        plateNumber: "DEMO-SPARE", seatedCapacity: bus2.seatedCapacity,
+        standingCapacity: bus2.standingCapacity, status: "ACTIVE",
+      },
+    });
+    await createDemoTrip(prisma, {
+      routeId: gentingOutbound.id, busId: bus2.id, driverId: driver1.id,
+      departureTime: new Date(now.getTime() - 62 * 60_000),
+    });
   }
 
   const [
@@ -798,7 +811,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
   });
   await prisma.trip.update({
     where: { id: gpsTrip.id },
-    data: { status: "DEPARTED" },
+    data: { status: "DEPARTED", ...(extendedDemo && { delayMinutes: 8, delayReason: "Synthetic traffic delay" }) },
   });
   await prisma.tripLocationSample.create({
     data: {
@@ -820,7 +833,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
   });
   const historicalBoardingStop = historicalTrip.tripStops[0]!;
   const historicalDropOffStop = historicalTrip.tripStops[2]!;
-  const historicalProgressAt = new Date(now.getTime() - 2 * 60 * 60 * 1_000);
+  const historicalProgressAt = new Date(now.getTime() - (extendedDemo ? 52 : 2) * 60 * 60 * 1_000);
   await prisma.tripStop.updateMany({
     where: { tripId: historicalTrip.id },
     data: {
@@ -851,8 +864,18 @@ async function seedFixtures(prisma: Prisma.TransactionClient) {
       creditPointsDeducted: productPolicy.noShowPenaltyPoints,
       reason: `Reserved journey no-show at ${historicalBoardingStop.stopName}`,
       status: "APPEALED",
+      ...(extendedDemo && { createdAt: historicalProgressAt }),
     },
   });
+  if (extendedDemo) {
+    await prisma.user.update({ where: { id: student2.id }, data: { creditRecoveryCursor: historicalProgressAt } });
+    await prisma.creditAdjustment.create({
+      data: {
+        studentId: student2.id, sourceKey: `penalty:${historicalPenalty.id}`, reason: "Synthetic reserved no-show",
+        points: -15, balance: 85, occurredAt: historicalProgressAt,
+      },
+    });
+  }
   await prisma.penaltyAppeal.create({
     data: {
       penaltyId: historicalPenalty.id,
@@ -898,7 +921,10 @@ async function main() {
   const client = new PrismaClient({ datasourceUrl: target.url });
   try {
     await assertFixtureIdentity(client, target);
-    await client.$transaction(seedFixtures, { timeout: 60_000 });
+    await client.$transaction(
+      (transaction) => seedFixtures(transaction, process.env.FYP_EXTENDED_DEMO_FIXTURES === "true"),
+      { timeout: 60_000 },
+    );
     console.log("Seeded deterministic prototype Shuttle fixtures in disposable PostgreSQL.");
   } finally {
     await client.$disconnect();

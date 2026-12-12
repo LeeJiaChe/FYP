@@ -1,6 +1,11 @@
 import { test, expect } from "@playwright/test";
 
 test("student core flow fits 320 px and keeps reservation confirmation keyboard operable", async ({ page }) => {
+  const hydrationErrors = [];
+  page.on("console", (entry) => {
+    if (entry.type() === "error" && /hydrated|hydration/i.test(entry.text())) hydrationErrors.push(entry.text());
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill("student1@student.tarc.edu.my");
@@ -34,6 +39,7 @@ test("student core flow fits 320 px and keeps reservation confirmation keyboard 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(checkSeats).toBeFocused();
+  expect(hydrationErrors).toEqual([]);
 });
 
 test("student mobile chrome is invariant and tab changes reset the internal scroll viewport", async ({ page }) => {

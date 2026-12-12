@@ -59,9 +59,9 @@ export default function AdminPortal({
   initialTime,
 }: {
   initialUser: CurrentUser;
-  initialTime: number;
+  initialTime: string;
 }) {
-  const operationalNow = useOperationalClock(30_000, initialTime);
+  const operationalNow = useOperationalClock(30_000, Date.parse(initialTime));
   const { user } = useCurrentUser(initialUser);
   const { trips, fetchTrips } = useTrips();
   const [activeTab, setActiveTab] = useState<AdminView>("dashboard");

@@ -19,5 +19,33 @@ test("public stop board lists anonymous departures and refreshes a selected stop
   await page.getByRole("button", { name: "Refresh departures" }).click();
   await refreshed;
   await page.setViewportSize({ width: 320, height: 720 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("an independent public display refreshes after an authorized Driver reports delay", async ({ browser, baseURL }) => {
+  const publicPage = await browser.newPage();
+  const driver = await browser.newContext({ baseURL });
+  try {
+    const login = await driver.request.post("/api/auth/login", {
+      headers: { origin: baseURL }, data: { emailOrStudentId: "driver2@tarumt.edu.my", password: "password123" },
+    });
+    expect(login.ok()).toBeTruthy();
+    const { trips } = await (await driver.request.get("/api/trips")).json();
+    const active = trips.find(({ status }) => status === "DEPARTED");
+    expect(active).toBeTruthy();
+    const stop = active.tripStops.find(({ position, actualDeparture }) => position > 0 && position < active.tripStops.length - 1 && !actualDeparture);
+    expect(stop).toBeTruthy();
+    await publicPage.goto("/stop-display");
+    await publicPage.getByLabel("Select a stop").selectOption(stop.stopId);
+    const row = publicPage.getByRole("article").filter({ hasText: active.lineCode }).filter({ hasText: active.tripStops.at(-1).stopName });
+    await expect(row.first()).toBeVisible();
+    const updated = await driver.request.post(`/api/trips/${active.id}/progress`, {
+      headers: { origin: baseURL }, data: { action: "SET_DELAY", delayMinutes: 12, reason: "Synthetic traffic delay" },
+    });
+    expect(updated.ok()).toBeTruthy();
+    await expect(row.getByText("Delayed", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    expect((await publicPage.request.get("/api/notifications/mine")).status()).toBe(401);
+  } finally {
+    await Promise.all([publicPage.close(), driver.close()]);
+  }
 });

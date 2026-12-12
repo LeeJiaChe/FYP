@@ -117,3 +117,11 @@
 .live-operational-evidence li { padding: .55rem 0; border-bottom: 1px solid var(--border); }
 .live-operational-evidence li strong { text-transform: capitalize; }
 .live-operational-evidence li small { display: block; color: var(--text-secondary); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-view-transition { animation: portal-view-enter 180ms ease-out both; }
+}
+@keyframes portal-view-enter {
+  from { opacity: .78; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}

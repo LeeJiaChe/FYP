@@ -91,7 +91,7 @@ export default function StopDisplay() {
           const capacity = stale ? null : service.capacity;
           return <article className={styles.row} key={`${service.line}-${service.scheduledAt}-${index}`}>
             <div className={styles.destination}>
-              <div><span className={styles.direction}>{service.direction === "INBOUND" ? "Toward campus" : "From campus"}</span><h3>{service.destination}</h3></div>
+              <div><span className={styles.direction}>{service.line} · {service.direction === "INBOUND" ? "Toward campus" : "From campus"}</span><h3>{service.destination}</h3></div>
               <p>{capacity ? <>{capacity.seated} seats · {capacity.standing} standing places <small>next segment</small></> : "Capacity unavailable"}</p>
             </div>
             <div className={styles.status} data-status={stale ? "Unavailable" : service.status}>
