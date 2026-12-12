@@ -111,7 +111,7 @@ export default function StudentHome({
               {departure && <time dateTime={departure.dateTime}>Scheduled pickup {departure.day}, {departure.time} MYT</time>}
               {journey.seatNumber != null && <span>Seat {journey.seatNumber}</span>}
             </div>
-            {journey.id && <section aria-label="Current or next journey arrival estimate"><StudentBookingEtaCard bookingId={journey.id} /></section>}
+            {journey.id && <section aria-label="Current or next journey arrival estimate"><StudentBookingEtaCard key={journey.checkedInAt ? "dropoff" : "pickup"} bookingId={journey.id} /></section>}
             <button type="button" className="btn-primary student-next-action" onClick={() => boarded ? onTrackShuttle(journey.trip?.id) : onOpenReservedPass(journey)}>
               {boarded ? <Navigation size={18} aria-hidden /> : <Ticket size={18} aria-hidden />}
               {boarded ? "Track this journey" : "Open boarding pass"}

@@ -105,6 +105,7 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await login(driver, "driver1@tarumt.edu.my");
   await expect(driver.getByText("Current assignment", { exact: true })).toBeVisible();
   await expect(driver.getByText("TAR UMT → Wangsa Maju Section 2", { exact: true }).first()).toBeVisible();
+  await expect(driver.getByRole("heading", { name: "Trip not started" })).toBeVisible();
   await driver.getByRole("button", { name: "Start boarding" }).click();
   await expect(driver.getByRole("heading", { name: /Current stop: TAR UMT Gate 7 \/ East Campus/ })).toBeVisible();
   await expect(boardingService).toHaveCount(1, { timeout: 18_000 });
@@ -133,6 +134,15 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await expect(scanner.getByText("Already boarded", { exact: true })).toBeVisible();
   await expect(scanner.getByText("Boarding recorded", { exact: true })).toHaveCount(0);
   await expect(admin.getByRole("term").filter({ hasText: "Checked-in" }).locator("..").getByRole("definition")).toHaveText("1");
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 18_000 });
+  await expect(page.getByText("Boarded via QR")).toBeVisible();
+  await expect(page.getByText(/Your boarding pass is available below/)).toHaveCount(0);
+  await expect(page.getByText("Drop-off at Wangsa Maju Section 2")).toBeVisible();
+  await page.getByRole("button", { name: "Exit Pass" }).click();
+  const exit = page.getByRole("dialog", { name: "Exit / Alighting Pass" });
+  await expect(exit.getByText(/exit scan at your destination/)).toBeVisible();
+  await expect(exit.getByText("Seat 2")).toBeVisible();
+  await expect(exit.getByText("Standing request")).toHaveCount(0);
   await admin.close();
   await driver.close();
   await page.close();

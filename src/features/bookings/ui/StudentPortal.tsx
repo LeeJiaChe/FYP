@@ -112,7 +112,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
   useAuthoritativeRefresh(() => {
     if (activeTab === "account" || activeTab === "home") void fetchPenalties();
-    if (["home", "journeys", "track"].includes(activeTab)) { void fetchBookings(); void fetchWalkIns(); }
+    if (activePass || ["home", "journeys", "track"].includes(activeTab)) { void fetchBookings(); void fetchWalkIns(); }
     if (activeTab === "book" || activeTab === "track") void fetchTrips();
   }, 15_000);
 
@@ -195,8 +195,30 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
     }
   }
 
+  // Admission happens on another device. Keep a pass through transient
+  // read failures, but retire it when a refreshed record changes state.
+  function passHasEnded(pass: DynamicPassDescriptor) {
+    const booking = myBookings.find((row) => row.id === pass.recordId);
+    if (pass.purpose === "Reserved Boarding") {
+      return booking && (booking.status !== "CONFIRMED" || booking.checkedInAt);
+    }
+    if (pass.purpose === "Walk-in Boarding") {
+      const intent = myWalkIns.find((row) => row.id === pass.recordId);
+      return intent && intent.status !== "PENDING" &&
+        (intent.status !== "REJECTED_FULL" || intent.outcomeReason);
+    }
+    const ride = booking ?? myWalkIns.find((row) => row.journey?.id === pass.recordId)?.journey;
+    return ride && (ride.actualAlightedAt || !["CONFIRMED", "BOARDED"].includes(ride.status));
+  }
+
+  if (activePass && passHasEnded(activePass)) {
+    setActivePass(null);
+    setActiveTab("journeys");
+  }
+
   function openReservedPass(booking: any) {
     setActivePass({
+      recordId: booking.id,
       endpoint: `/api/bookings/${booking.id}/qr-token`,
       title: "Reserved Boarding Pass",
       purpose: "Reserved Boarding",
@@ -208,6 +230,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
   function openWalkInPass(intent: any) {
     setActivePass({
+      recordId: intent.id,
       endpoint: `/api/walk-ins/${intent.id}/pass`,
       title: "Walk-in Boarding Pass",
       purpose: "Walk-in Boarding",
@@ -219,6 +242,8 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
   function openAlightingPass(kind: "RESERVED" | "WALK_IN", record: any) {
     setActivePass({
+      recordId: record.id,
+      seatNumber: record.seatNumber,
       endpoint: "/api/passes/alighting",
       requestBody: { kind, recordId: record.id },
       title: "Exit / Alighting Pass",
@@ -302,6 +327,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
       }
 
       setBookingConfirmation({
+        id: data.booking.id,
         routeName: selectedTrip.routeName,
         departureTime: selectedTrip.departureTime,
         journey: selectedJourney,
@@ -481,7 +507,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
         {activeTab === "journeys" && (
           <div className="space-y-5">
-            {bookingConfirmation && (
+            {bookingConfirmation && myBookings.some((row) => row.id === bookingConfirmation.id && row.status === "CONFIRMED" && !row.checkedInAt) && (
               <section className="booking-success" role="status">
                 <CheckCircle2 aria-hidden className="size-6" />
                 <div><p className="eyebrow">Reservation confirmed</p><h2>{bookingConfirmation.journey?.boardingStopName} → {bookingConfirmation.journey?.dropOffStopName}</h2><p>{bookingConfirmation.routeName} · Seat {bookingConfirmation.seatNumber} · Your boarding pass is available below.</p></div>
@@ -511,6 +537,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
         {activeTab === "track" && (
           <TrackBusTab
+            key={trackedReservation?.checkedInAt ? "dropoff" : "pickup"}
             trips={trips}
             trackedTrip={trackedTrip}
             preferredTripId={trackedReservation?.trip.id}

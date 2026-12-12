@@ -7,6 +7,7 @@ import Modal from "@/components/Modal";
 
 export interface DynamicPassDescriptor {
   endpoint: string;
+  recordId: string;
   requestBody?: unknown;
   title: string;
   purpose: "Reserved Boarding" | "Walk-in Boarding" | "Alighting";
@@ -83,15 +84,16 @@ export default function DynamicQRModal({ pass, demoMode, onClose }: DynamicQRMod
     }
   }
 
+  const isExit = pass.purpose === "Alighting";
   const isWalkIn = pass.purpose === "Walk-in Boarding";
 
   return (
-    <Modal isOpen onClose={onClose} title={pass.title} description="Present this pass to the driver when boarding." maxWidth="md">
+    <Modal isOpen onClose={onClose} title={pass.title} description={isExit ? "Show this pass if the driver requests an exit scan at your destination." : "Present this pass to the driver when boarding."} maxWidth="md">
       <div className={`boarding-pass ${isWalkIn ? "walk-in" : "reserved"}`}>
         <div className="pass-heading">
           <span className="pass-icon"><QrCode aria-hidden className="size-5" /></span>
           <div><p className="eyebrow">{pass.purpose}</p><h3>{pass.routeName}</h3></div>
-          {pass.seatNumber ? <strong className="pass-seat">Seat {pass.seatNumber}</strong> : <span className="badge badge-amber">Standing request</span>}
+          {pass.seatNumber ? <strong className="pass-seat">Seat {pass.seatNumber}</strong> : isWalkIn ? <span className="badge badge-amber">Standing request</span> : null}
         </div>
         {pass.journey && <p className="pass-journey">{pass.journey}</p>}
         {pass.warning && <div className="pass-warning" role="note"><strong>Boarding not guaranteed</strong><span>{pass.warning}</span></div>}
@@ -103,11 +105,11 @@ export default function DynamicQRModal({ pass, demoMode, onClose }: DynamicQRMod
           ) : qrDataUrl ? (
             <div className="pass-qr"><Image unoptimized width={240} height={240} src={qrDataUrl} alt={`${pass.purpose} QR code`} className="size-60" /></div>
           ) : null}
-          <div className="pass-expiry"><Clock aria-hidden className="size-4" /><span>Expires in</span><strong className="tabular-nums">{timeLeft}s</strong><button onClick={() => void fetchQRToken()} disabled={loading}>Refresh now</button></div>
-          {demoMode && demoToken && (
+          {!error && <div className="pass-expiry"><Clock aria-hidden className="size-4" /><span>Expires in</span><strong className="tabular-nums">{timeLeft}s</strong><button onClick={() => void fetchQRToken()} disabled={loading}>Refresh now</button></div>}
+          {!loading && !error && demoMode && demoToken && (
             <div className="demo-token">
               <p>
-                Development / Demo fallback only. Normal boarding uses the camera QR scanner.
+                Development / Demo fallback only. Normal verification uses the camera QR scanner.
               </p>
               <button
                 type="button"

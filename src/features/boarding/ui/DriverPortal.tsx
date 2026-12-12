@@ -650,17 +650,12 @@ export default function DriverPortal({
                   <div className="driver-current-stop">
                     <MapPin aria-hidden />
                     <div>
-                      <span>Current stop</span>
+                      <span>{manifest.currentStop ? "Current stop" : "Trip progress"}</span>
                       <h2>
-                        <span className="sr-only">Current stop: </span>
-                        {manifest.currentStop?.name || "Between stops"}
+                        {manifest.currentStop
+                          ? <><span className="sr-only">Current stop: </span>{manifest.currentStop.name}</>
+                          : operationalProgressLabel(manifest.trip.status, null)}
                       </h2>
-                      <p className="active-trip-progress">
-                        {operationalProgressLabel(
-                          manifest.trip.status,
-                          manifest.currentStop?.name ?? null,
-                        )}
-                      </p>
                     </div>
                   </div>
                   <dl className="driver-service-times">
@@ -690,7 +685,7 @@ export default function DriverPortal({
                     <span className="driver-action-label">
                       {terminal ? "Current state" : "Next operation"}
                     </span>
-                    {waitingToDepart && earliestDeparture && <p>Earliest departure {formatMytTime(earliestDeparture)} MYT.</p>}
+                    {waitingToDepart && earliestDeparture && <p>Earliest departure {formatMytTime(earliestDeparture)} MYT · {Math.ceil((Date.parse(earliestDeparture) - nowMs) / 1000)} s remaining.</p>}
                     {primaryAction() || (
                       <p>
                         This Trip is complete. No operational action is
