@@ -75,7 +75,7 @@ export default function MyBookingsTab(props: Props) {
         <div className="journey-actions">
           {booking.status === "CONFIRMED" && !booking.checkedInAt && <button onClick={() => props.onOpenQR(booking)} className="btn-primary"><QrCode aria-hidden className="size-4" /> Reserved Pass</button>}
           {booking.status === "CONFIRMED" && booking.checkedInAt && !booking.actualAlightedAt && <button onClick={() => props.onOpenAlightingQR("RESERVED", booking)} className="btn-primary"><DoorOpen aria-hidden className="size-4" /> Exit Pass</button>}
-          <button onClick={() => props.onTrackTrip(booking.trip)} className="btn-ghost"><Navigation aria-hidden className="size-3.5" /> Track</button>
+          {!historical && <button onClick={() => props.onTrackTrip(booking.trip)} className="btn-ghost"><Navigation aria-hidden className="size-3.5" /> Track</button>}
           {booking.status === "CONFIRMED" && !booking.checkedInAt && !booking.boardingStartedAt && !booking.actualBoardingStopDeparture && <button onClick={() => props.onCancelBooking(booking.id)} className="btn-ghost danger">Cancel</button>}
         </div>
       </article>

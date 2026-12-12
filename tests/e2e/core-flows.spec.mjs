@@ -221,6 +221,9 @@ test("assigned driver starts boarding and performs a real manual boarding mutati
 });
 
 test("student appeal submission and admin approval complete through visible workflows", async ({ browser }) => {
+  const admin = await browser.newPage();
+  await login(admin, "admin1@admin.tarc.edu.my", "admin1");
+  await admin.getByRole("button", { name: /^Appeals\b/ }).click();
   const student = await browser.newPage();
   await login(student, "student9@student.tarc.edu.my");
   await student.getByRole("button", { name: /Credit & Appeals/ }).click();
@@ -234,10 +237,7 @@ test("student appeal submission and admin approval complete through visible work
   await expect(student.getByText("APPEALED", { exact: true })).toBeVisible();
   await student.close();
 
-  const admin = await browser.newPage();
-  await login(admin, "admin1@admin.tarc.edu.my", "admin1");
-  await admin.getByRole("button", { name: /^Appeals\b/ }).click();
-  await admin.getByRole("button", { name: /E2E Appeal Student/ }).click();
+  await admin.getByRole("button", { name: /E2E Appeal Student/ }).click({ timeout: 22_000 });
   await admin.getByLabel("Review comment").fill("Approved in deterministic E2E.");
   await admin.getByRole("button", { name: /Approve and restore credit/ }).click();
   await expect(admin.getByText("Appeal approved", { exact: true })).toBeVisible();

@@ -176,8 +176,14 @@ export default function AdminPortal({
     fetchServiceBlocks();
     fetchStops();
     fetchDrivers();
-    fetchAppeals();
   }, []);
+
+  useAuthoritativeRefresh(() => { void fetchAppeals(); }, 15_000);
+  useEffect(() => {
+    if (activeTab !== "dashboard" && activeTab !== "appeals") return;
+    const timer = window.setTimeout(() => void fetchAppeals(), 0);
+    return () => window.clearTimeout(timer);
+  }, [activeTab]);
 
   useEffect(() => {
     if (!showBusModal && !showRouteModal && !showTripModal && !showBlockModal && !showBulkModal) return;
@@ -709,10 +715,10 @@ export default function AdminPortal({
     if (!cancelTripTarget || !cancelTripReason.trim()) return;
     try {
       setIsSubmitting(true);
-      await mutateSimple(`/api/trips/${cancelTripTarget.id}`, "DELETE", {
+      const result = await mutateSimple(`/api/trips/${cancelTripTarget.id}`, "DELETE", {
         reason: cancelTripReason.trim(),
       });
-      toast.success("Trip cancelled");
+      toast.success(result.trip.interruptedAt ? "Service interrupted" : "Trip cancelled");
       setCancelTripTarget(null);
       fetchTrips();
     } catch (error: any) {
