@@ -1,5 +1,11 @@
 # Product acceptance handoff
 
+## Shared database preparation
+
+The [MYT stability fix on develop](https://github.com/LeeJiaChe/FYP/actions/runs/49006529483) passed verification at `59fa82438053504eb5568d0f9774c81c0aadfb72`. The [operator runbook](DEPLOYMENT_AND_RECOVERY.md#shared-database-change-gate) and [checksum manifest](../prisma/operations/cutover.sha256) cover the proposed seven-to-seventeen upgrade, both schema repairs and one-time runtime provisioning. Disposable PostgreSQL 17 checks cover clean and restored paths, invalid cross-Trip endpoints, rollback and restricted application access. Keep actual-data evidence and custody records outside Git. No shared deployment is authorized by this handoff. Record the final release SHA, CI and fresh environment evidence in the private approval report before requesting a window.
+
+## Product review history
+
 The interactive review started from `5ac22aa1931b555922c6562f508ec3363bb95352` ([accepted verification](https://github.com/LeeJiaChe/FYP/actions/runs/48968848117)). The reviewed application revision is `25d076ea732d7191ff8ac614c0901747c885c6e9`. The local owner report and gallery are in `test-results/product-acceptance/index.html`. See [testing evidence](TESTING_EVIDENCE.md) for the scope of this pass. Verify the documentation commit on the branch separately from the application revision.
 
 ## Previous Round 2 handoff

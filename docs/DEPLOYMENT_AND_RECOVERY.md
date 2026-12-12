@@ -1,4 +1,4 @@
-# Round 2 deployment and database recovery
+# Deployment and database recovery
 
 The release candidate consists of one Next.js application, one durable PostgreSQL database and one persistent Socket.io service. The repository does not name an approved hosting account or public release origin. Run all examples below with the candidate from the review branch, and record the exact SHA, hostnames, runtime health, operator and date in the release record.
 
@@ -33,36 +33,62 @@ No staff account with a public seed password can sign in outside a verified fixt
 
 ## Shared database change gate
 
-The repository contains seventeen Prisma migrations and two separate SQL operations. Fourteen migrations were present in the accepted Round 1 schema. The approved reconciliation is a separately run constraint correction. The optional runtime grants are a separate change with their own review. A clean database skips the legacy column operation.
+**Stop before shared writes.** Use the private approval report to pin the project reference, exact develop commit and successful push CI, a named operator and reviewer, window with abort deadline, maintenance contacts and restore destination. The [SHA-256 manifest](../prisma/operations/cutover.sha256) lists the seven existing migrations, ten pending migrations and three ordered SQL files. Require explicit owner approval of those ten, both repairs, role creation, grants, RLS, API role revocations, credential work and any separate Dashboard change. A successful Git integration grants no database authority.
 
-Complete all of the following before seeking shared-write approval:
+### Read-only preflight and recovery custody
 
-1. Record candidate SHA, exact successful CI run, PostgreSQL 17 rehearsal, shared project identity, migration checksums, effective privileges and exact legacy constraints.
-2. Record read-only aggregate counts and validate passenger relationships and the populated legacy Bus and Route foreign keys. Repeat near the maintenance window.
-3. Take a recoverable encrypted backup or provider snapshot, verify retention and access controls and restore it to a separate controlled target. Rehearse the exact release on that target. A synthetic restore does not satisfy this gate.
-4. Confirm the staff authentication path, fallback and credential rotation. Confirm application compatibility, pause shared schedulers and agree with the owner on the maintenance window and what stops rollout.
-5. Obtain explicit written owner approval for the pending Prisma migrations by checksum, the legacy nullability operation and any separately approved permission changes.
+1. Use an exact clean release checkout with Node 24.22.3, locked dependencies and generated Prisma client. Check the file list against the manifest, verify its digest against the private report and run `sha256sum -c prisma/operations/cutover.sha256`. Keep all credentials, row data and recovery records outside the checkout. Never run test, seed or fixture tools with shared credentials.
+2. Verify the Supabase project, region and health independently of the DSN. Use TLS with hostname verification and trusted CA, direct or session mode on 5432. Verify Prisma and libpq point at the same project, database, public schema and migration owner. Use explicit read-only transactions for inventory. Check the server version, current user, ownership, schema definitions, indexes, policies, memberships, default and effective ACLs, publications, triggers, exposed schemas, routines and views. Record role attributes, database and role settings, provider configuration, secret references and prior application build privately.
+3. Compare the following ordered output to the first seven manifest entries. Require exactly seven completed records, no failed or rolled-back rows. Verify 23 public tables, the approved catalog differences and sorted original-column row fingerprints for all tables, including history, in UTC. Check both segment endpoints and order, passenger and seat relationships, staff role references and populated legacy assignments. Bus.assigned_driver_id stays nullable with DELETE SET NULL. Route.defaultDriverId starts required with DELETE RESTRICT. Both reference User(id) with UPDATE CASCADE. Stop on drift.
 
-Run these commands only in an owner-authorized operator shell with credentials injected privately. Use `DATABASE_URL` for Prisma and a driver-compatible `PGSERVICE`/libpq connection for psql, both to the same verified migration-owner target. Keep shell tracing disabled.
+```sql
+BEGIN READ ONLY;
+SELECT current_database(), current_user, current_schema(), current_setting('server_version');
+SELECT migration_name, checksum, finished_at IS NOT NULL AS finished,
+       rolled_back_at IS NULL AS active
+FROM public._prisma_migrations ORDER BY migration_name;
+SELECT conname, convalidated, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid IN ('public."TripSegment"'::regclass, 'public."Bus"'::regclass,
+                   'public."Route"'::regclass) AND contype = 'f' ORDER BY conname;
+COMMIT;
+```
+
+4. Verify ciphertext SHA-256, independent encrypted copy, independent key recovery, retention and access controls. Authenticate and decrypt in memory into a separate controlled PG17 restore with compatible placeholder roles. Review the archive list. For a pre-existing empty public schema omit only its CREATE entry. Use pg_restore with --single-transaction and --exit-on-error, preserving owners and ACLs. Compare catalog and all data projections, rehearse the exact release and verify the result. For changed data stop, take a fresh encrypted public custom-format pg_dump with a fresh key, repeat custody and restoration, update the report and obtain renewed approval. A public dump excludes managed schemas, cluster roles, files, provider settings and WAL. Verify separate provider recovery options with the owner.
+5. Confirm all external REST, GraphQL, service key and automation dependencies. The application uses server-side Prisma. If another consumer depends on these table privileges, stop and review a compatible plan. Record the Data API switch and exposed schemas privately. Arrange secure staff rotation and session revocation before activation.
+
+### Ordered execution after written approval
+
+1. Reconfirm identity and window. Stop all application instances, other writers, schedulers and concurrent DDL. Verify quiescence with operators and database activity. Keep RUN_SCHEDULED_JOBS=false. Recheck all preflight evidence under the freeze. Stop if the backup, hashes or scope no longer match.
+2. Use an isolated operator shell, tracing off. Inject the owner DATABASE_URL and matching PGSERVICE privately. Check each command separately and stop on any unexpected outcome. Initial status must list exactly ten pending migrations and may return a nonzero status. Run deployment once. Require all seventeen names and digests, finished and active, and unchanged original projections before continuing.
 
 ```sh
 npx --no-install prisma migrate status
 npx --no-install prisma migrate deploy
-psql -X --set=ON_ERROR_STOP=1 --file=prisma/operations/reconcile-legacy-route.sql
-npx --no-install prisma migrate status
 ```
 
-The reconciliation takes a bounded lock on `public."Route"`, checks the existing legacy foreign key and drops only the column's `NOT NULL` flag. Verify all seventeen expected checksums and no unexpected history records, correct identity columns and RLS, both preserved legacy foreign keys and value populations, and relevant passenger/operational counts and relationships. Review Prisma's documented schema representation differences and legacy columns rather than applying its generated diff. Verify Route creation on an explicitly authorized controlled case, staff login and Student linkage before reopening traffic or enabling the scheduler.
+3. Run each SQL file separately in the order below with a fresh session. Check the catalog after each commit. The operations are separate transactions. The first drops only Route.defaultDriverId NOT NULL after verifying the FK. The second locks both tables with a five-second lock timeout, verifies every endpoint and restores missing validated composite keys to TripStop(tripId, id) with both cascades. Require both keys exactly once. Retain both single-stop FKs, legacy values and all other rows. Repeat execution of either repair is safe on the reviewed schema.
 
-If a migration fails, stop traffic activation, retain logs without credentials and inspect Prisma history and the actual schema. The synthetic rehearsal reproduced a rolled-back DDL failure, then used `prisma migrate resolve --rolled-back` after removing the synthetic cause and deployed forward. For a live failure use that state transition only after confirming the transaction did roll back. If the database cannot be advanced safely, restore to a separate target, verify the restoration and agree on traffic cutover with the owner. After successful additive identity migration, prefer a compatible previous application build or reviewed forward fix over undoing migrations. Reinstating the historical Route constraint after new null Route rows exist requires separate reconciliation and approval.
+```sh
+psql -Xw -v ON_ERROR_STOP=1 -f prisma/operations/reconcile-legacy-route.sql
+psql -Xw -v ON_ERROR_STOP=1 -f prisma/operations/reconcile-trip-segment.sql
+```
 
-## Runtime database privileges
+4. Only after separate privilege approval run the following once. It creates a fresh NOLOGIN group fyp_app_runtime and a passwordless-at-creation LOGIN fyp_runtime_login with only that group. Existing roles abort the transaction. Set the login's generated SCRAM credential through a private owner-controlled channel after verifying privileges. Never pass a password in shell arguments or versioned SQL.
 
-`prisma/operations/provision-runtime-grants.sql` is a proposal verified with a distinct disposable login. It applies explicit table-level privileges and narrowly scoped RLS policies for the protected identity, token, account history and credit tables. The runtime role does not own tables, does not read migration history and does not receive CREATE, CREATEDB, CREATEROLE or BYPASSRLS. The application enforces end-user role and object authorization. The PostgreSQL role represents the trusted application server and its identity policies do not model individual students.
+```sh
+psql -Xw -v ON_ERROR_STOP=1 -f prisma/operations/provision-runtime-grants.sql
+```
 
-On an approved controlled Supabase target, have the owner create the unprivileged NOLOGIN `fyp_app_runtime` group and a dedicated inheriting login using the secret manager. Confirm neither role inherits owner or API roles. Review default privileges and execute the grant operation once as the table owner. Re-run application acceptance using the actual runtime connection before considering shared adoption. The restricted fixture rehearsal verifies identity/token queries, staff lookup, locks, Route and Trip creation, seat allocation, standing and card-verified boarding, departure, interruption, Student status audit, reminder and public stop projections. Standing admission requires column-level UPDATE on the TripSegment ID for its row lock. A full browser run uses the separately guarded fixture role. Apply future grants explicitly as schema changes require.
+5. Verify all 28 tables use RLS, 27 application policies target only the server group and history has no runtime policy or grants. The server may see all application rows within granted verbs and columns. Continue to enforce end-user role and object checks in the application. Confirm no runtime ownership, role administration, elevated attributes, schema CREATE, history access or legacy field access. The TripSegment ID update grant permits row locks. Explicit revocations cover PUBLIC, anon, authenticated and service_role on these 28 tables only. Check effective table and column privileges including inheritance. Managed defaults remain unchanged. Review each future DDL for API grants, routine EXECUTE and views.
+6. Only with separate approval and verified absence of consumers, disable the Data API in the target project's Data API settings and verify the switch. Otherwise preserve its setting and verify denied browser access and exposed schemas. Recheck all seventeen checksums, status, FK actions and validation, original fingerprints, backfills and passenger integrity. Repeat `npx --no-install prisma migrate deploy` as owner and require no pending migrations and identical history. Run `npx --no-install prisma migrate status` again.
+7. Remove owner credentials from the app environment. Verify the actual runtime identity via its own connection, representative reads and denied history access. Complete approved staff credential rotation with session invalidation and secure delivery. Use separate runtime secrets and the configuration above. Start Next.js and realtime with jobs, fixture switches and optional providers off. Check both health endpoints, controlled role and object authorization, and representative reads before opening traffic. Record evidence and remaining limitations. Scheduler enablement requires independent approval.
 
-The app uses server-side Prisma and has no browser Data API dependency. Disable the Supabase Data API if the owner confirms there are no other consumers. If it is needed by another consumer, limit it to a dedicated approved schema, revoke inherited public exposure of this app's tables/routines, and review defaults per creating role. Do not use Supabase Auth claims as a substitute for the app's authorization policy.
+### Stop and recovery
+
+On any unexpected checksum, lock, migration, integrity, permission, connectivity or application result, halt immediately. Keep writers paused, jobs off and preserve redacted logs, catalog, history and last confirmed step. Close any failed transaction and inspect committed state separately. Earlier migrations and operations can remain committed. Never use reset, seed, db push, automatic migration resolution or improvised reverse DDL. Review a forward repair with the owner. Only return to a prior application after checking compatibility with nullable passwords, migrated identities and new data.
+
+If recovery requires restore, obtain explicit authorization for the destination and potential data loss. Verify escrow and restore to a separate empty target as above. Reconstruct approved role memberships, credentials, defaults, API settings and provider configuration from the private record. Verify historical fingerprints, migration state, permissions and application compatibility before an owner-approved traffic switch. Keep the failed target isolated for investigation. Review any post-backup writes and invalidate obsolete credentials. Never restore Route NOT NULL over new null values.
 
 - [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting)
 - [Supabase Prisma connection guidance](https://supabase.com/docs/guides/database/prisma)

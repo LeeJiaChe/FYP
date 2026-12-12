@@ -15,6 +15,7 @@ const completedChecksums = `SELECT migration_name || ':' || checksum FROM "_pris
 const legacyConstraints = `SELECT conname || ':' || pg_get_constraintdef(oid) FROM pg_constraint
   WHERE conname IN ('Route_defaultDriverId_fkey', 'Bus_assigned_driver_id_fkey') ORDER BY conname`;
 const reconciliation = readFileSync("prisma/operations/reconcile-legacy-route.sql", "utf8");
+const segmentRepair = readFileSync("prisma/operations/reconcile-trip-segment.sql", "utf8");
 const runtimeGrants = readFileSync("prisma/operations/provision-runtime-grants.sql", "utf8");
 const protection = `SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace
   AND relname IN ('EmailVerificationToken', 'PasswordResetToken', 'ExternalAuthIdentity', 'StudentAccountStatusHistory') AND relrowsecurity`;
@@ -51,9 +52,13 @@ function compareSchema(environment: NodeJS.ProcessEnv, expectedExit: number) {
 }
 
 async function checkUpgradeRuntime() {
-  await verifyTestDatabaseEnvironment(process.env, UPGRADE_DATABASE);
+  const fixture = await verifyTestDatabaseEnvironment(process.env, RESTORE_DATABASE);
   const runtimeUrl = process.env.FYP_RUNTIME_DATABASE_URL;
   assert.ok(runtimeUrl);
+  const restricted = new URL(fixture.url);
+  restricted.username = "fyp_runtime_login";
+  restricted.password = new URL(runtimeUrl).password;
+  assert.ok(restricted.toString() === runtimeUrl, "Runtime probe must target the verified restore socket");
   process.env.DATABASE_URL = runtimeUrl;
   const { prisma } = await import("../src/shared/db/prisma.server");
   const { authenticateWithPassword } = await import("../src/features/identity/application/password-login");
@@ -62,7 +67,7 @@ async function checkUpgradeRuntime() {
   const { canStudentIdentityAuthenticate } = await import("../src/features/identity/domain/email-verification");
   try {
     const [privileges] = await prisma.$queryRaw<Array<{ safe: boolean }>>`
-      SELECT current_user = 'fyp_runtime_probe' AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
+      SELECT current_user = 'fyp_runtime_login' AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
         AND NOT has_schema_privilege(current_user, 'public', 'CREATE')
         AND NOT has_table_privilege(current_user, 'public."_prisma_migrations"', 'SELECT')
         AND has_column_privilege(current_user, 'public."TripSegment"', 'id', 'UPDATE')
@@ -163,6 +168,51 @@ async function checkUpgradeRuntime() {
   }
 }
 
+function verifySegmentRepair(sql: (statement: string) => string) {
+  const keys = `SELECT conname, oid, convalidated FROM pg_constraint
+    WHERE conrelid = 'public."TripSegment"'::regclass AND contype = 'f'
+      AND cardinality(conkey) = 2 ORDER BY conname`;
+  const rows = 'SELECT md5(jsonb_agg(s ORDER BY id)::text) FROM "TripSegment" s';
+  const before = sql(rows);
+  const original = sql(keys);
+  sql(segmentRepair);
+  assert.equal(sql(keys), original);
+  sql(`ALTER TABLE "TripSegment" RENAME CONSTRAINT "TripSegment_from_same_trip_fkey" TO equivalent;
+       ALTER TABLE "TripSegment" DROP CONSTRAINT "TripSegment_to_same_trip_fkey";`);
+  sql(segmentRepair);
+  assert.match(sql(keys), /^TripSegment_to_same_trip_fkey\|\d+\|t\nequivalent\|\d+\|t$/);
+  sql('ALTER TABLE "TripSegment" RENAME CONSTRAINT equivalent TO "TripSegment_from_same_trip_fkey"');
+
+  // An incompatible second key must roll back the first addition as well.
+  sql(`ALTER TABLE "TripSegment" DROP CONSTRAINT "TripSegment_from_same_trip_fkey",
+       DROP CONSTRAINT "TripSegment_to_same_trip_fkey",
+       ADD CONSTRAINT "TripSegment_to_same_trip_fkey" FOREIGN KEY ("tripId","toTripStopId")
+         REFERENCES "TripStop" ("tripId",id) ON DELETE RESTRICT ON UPDATE CASCADE`);
+  const incompatible = sql(keys);
+  assert.throws(() => sql(segmentRepair), /psql/);
+  assert.equal(sql(keys), incompatible);
+  sql('ALTER TABLE "TripSegment" DROP CONSTRAINT "TripSegment_to_same_trip_fkey"');
+  sql(segmentRepair);
+  const repaired = sql(keys);
+  sql(segmentRepair);
+  assert.equal(sql(keys), repaired);
+  for (const endpoint of ["from", "to"]) {
+    sql(`DO $test$
+      DECLARE violated text;
+      BEGIN
+        UPDATE "TripSegment" s SET "${endpoint}TripStopId" =
+          (SELECT id FROM "TripStop" t WHERE t."tripId" <> s."tripId" LIMIT 1)
+          WHERE s.id = (SELECT id FROM "TripSegment" LIMIT 1);
+        RAISE EXCEPTION 'Cross-Trip endpoint accepted';
+      EXCEPTION WHEN foreign_key_violation THEN
+        GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+        IF violated <> 'TripSegment_${endpoint}_same_trip_fkey' THEN RAISE; END IF;
+      END $test$;`);
+  }
+  assert.equal(sql(rows), before);
+  console.log("Both same-Trip keys verified, including rollback, repeat and cross-Trip rejection.");
+}
+
 function deployThrough(environment: NodeJS.ProcessEnv, count: number) {
   const staging = mkdtempSync("/tmp/fyp-migration-stage-");
   try {
@@ -200,6 +250,7 @@ async function rehearse() {
     assert.equal(sql(history), String(targetCount));
     assert.equal(sql(completedChecksums), expectedChecksums(targetCount));
     sql(reconciliation);
+    verifySegmentRepair(sql);
     const fixtureState = `SELECT md5(jsonb_build_array(
       (SELECT jsonb_agg(t ORDER BY id) FROM "Trip" t),
       (SELECT jsonb_agg(b ORDER BY id) FROM "Booking" b),
@@ -282,26 +333,30 @@ async function rehearse() {
     assert.equal(query(legacyConstraints), constraints);
     assert.equal(query(preserved), before);
     assert.equal(compareSchema(upgrade, 2), drift);
+    // Use the restored copy with exactly 17 records. The failure exercise
+    // above intentionally leaves an additional rolled-back entry on upgrade.
+    const restored = (statement: string) => sql(statement, RESTORE_DATABASE);
     const runtimePassword = randomBytes(32).toString("hex");
-    query(`CREATE ROLE fyp_app_runtime NOLOGIN;
-      CREATE ROLE fyp_runtime_probe LOGIN PASSWORD '${runtimePassword}' IN ROLE fyp_app_runtime;`);
-    query(runtimeGrants);
-    const runtimeUrl = new URL(upgrade.DATABASE_URL!);
-    runtimeUrl.username = "fyp_runtime_probe";
+    restored(segmentRepair);
+    restored("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;");
+    restored(runtimeGrants);
+    restored(`ALTER ROLE fyp_runtime_login PASSWORD '${runtimePassword}'`);
+    const runtimeUrl = new URL(restore.DATABASE_URL!);
+    runtimeUrl.username = "fyp_runtime_login";
     runtimeUrl.password = runtimePassword;
     runFixtureCommand(process.execPath, ["--conditions=react-server", "--import", "tsx", "scripts/rehearse-migrations.ts", "--check-upgrade-runtime"], {
-      ...upgrade, FYP_RUNTIME_DATABASE_URL: runtimeUrl.toString(),
+      ...restore, FYP_RUNTIME_DATABASE_URL: runtimeUrl.toString(),
     });
-    assert.equal(query(`CREATE ROLE fyp_fixture_api_role NOLOGIN;
+    assert.equal(restored(`CREATE ROLE fyp_fixture_api_role NOLOGIN;
       GRANT USAGE ON SCHEMA public TO fyp_fixture_api_role;
       GRANT SELECT ON "EmailVerificationToken", "PasswordResetToken", "ExternalAuthIdentity" TO fyp_fixture_api_role;
       SET ROLE fyp_fixture_api_role;
       SELECT (SELECT count(*) FROM "EmailVerificationToken") +
         (SELECT count(*) FROM "PasswordResetToken") +
         (SELECT count(*) FROM "ExternalAuthIdentity");`).split("\n").at(-1), "0");
-    assert.equal(query('SELECT count(*) FROM "Route" WHERE "defaultDriverId" IS NULL'), "1");
-    assert.equal(query('SELECT count(*) FROM "Route" WHERE "defaultDriverId" IS NOT NULL'), "10");
-    assert.equal(query('SELECT count(*) FROM "Bus" WHERE assigned_driver_id IS NOT NULL'), "1");
+    assert.equal(restored('SELECT count(*) FROM "Route" WHERE "defaultDriverId" IS NULL'), "1");
+    assert.equal(restored('SELECT count(*) FROM "Route" WHERE "defaultDriverId" IS NOT NULL'), "10");
+    assert.equal(restored('SELECT count(*) FROM "Bus" WHERE assigned_driver_id IS NOT NULL'), "1");
     console.log(`Upgrade: 7 → ${targetCount}, repeat deploy was a no-op, historical rows and both legacy values preserved; old Route constraint no longer blocks a new Trip-authority route.`);
   });
 }
