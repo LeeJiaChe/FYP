@@ -1,6 +1,8 @@
-# Round 2 architectural review handoff
+# Round 2 owner review handoff
 
-The review branch `feature/product-experience-v2` starts from Round 1 candidate `32d9da7e03b1fcf9f3e25e181f47ab5ad9b57aa1`, accepted conditionally after [run 48882580265](https://github.com/LeeJiaChe/FYP/actions/runs/48882580265). Review the branch's [Verification runs](https://github.com/LeeJiaChe/FYP/actions/workflows/ci.yml?query=branch%3Afeature%2Fproduct-experience-v2) against its exact head SHA.
+The owner review code revision is `98b38630c7750008a716f32f12ed41ddb2a5449c` on `feature/product-experience-v2`. Verify the published branch head against its exact [Verification run](https://github.com/LeeJiaChe/FYP/actions/workflows/ci.yml?query=branch%3Afeature%2Fproduct-experience-v2). Its Round 2 baseline was `96b16dc1253f99ade96e53913fcaba40dd843414`, which passed 280 unit, 21 architecture, 97 PostgreSQL integration and 26 Playwright tests. [Baseline verification](https://github.com/LeeJiaChe/FYP/actions/runs/48937632752)
+
+The owner review fixed a Chromium layout viewport expansion at 320 px by letting the root minimum width respect the available space beside the scrollbar. A pre-hydration browser test covers the sign-in state, and the Student document-width assertions remain in place. A separate browser test now uses an eligible active duty for the Walk-in pass scenario across MYT midnight. The browser read probe completed 50 reads in four contexts, and the independent Student probe completed 150 reads across three waves with 50 fixture sessions. [Measurements and limitations](TESTING_EVIDENCE.md)
 
 | Review area | Evidence |
 | --- | --- |
@@ -11,6 +13,17 @@ The review branch `feature/product-experience-v2` starts from Round 1 candidate 
 | Database | Seventeen migrations, including the original fourteen. Three forward migrations add manual-card evidence, Student status audit and original stop arrival evidence. [System design](SYSTEM_DESIGN.md) · [Verification](TESTING_EVIDENCE.md) |
 | Demo | Guarded, private fixtures include overdue service, reported delay, compatible spare Bus and synthetic credit recovery. [Startup, walkthrough and shutdown](DEMO_GUIDE.md) |
 | Documentation | The product contract, technical architecture and handoff are current. Phase and prior acceptance records retain their evidence and revision history. [Inventory](DOCUMENTATION_INVENTORY.md) |
+
+## Interactive owner review
+
+Start the guarded fixture command from a credential-free checkout and use the loopback URL it prints. From `/login`, choose **Student 1**, **Driver 1** or **Admin Staff** under **Demo Quick Login Accounts**, then select **Sign in**. Use a separate browser profile or context for each role. Open `/stop-display` in an anonymous fourth context. The local evidence directory `test-results/final-owner-review/` contains the live fixture record, screenshots and workflow observations.
+
+1. **Student.** Sign in as fixture Student 6, then reserve the imminent campus-to-Wangsa Maju Section 2 trip for the current MYT day. Confirm the numbered seat in **Journeys** before Driver starts boarding. To repeat the PV corridor promotion, use Student 5 to observe the seeded wait and Student 4 to cancel the full-journey reservation. Use Student 2 for **Account → Credit history** and the synthetic deduction and recovery.
+2. **Driver.** Use Driver 1 to start boarding, then **Manifest → E2E Boarding Student → Manual board**. Confirm the fixture card check and verify **On board**. Use Driver 2 and **More operations → Report expected delay** for the active inbound trip.
+3. **Admin.** Open **Live Operations** for current progress and simulated telemetry. Open **Students**, search for the fixture Student 2 record (Alice Wong), and expand **Credit history**.
+4. **Virtual Stop Display.** Select **Hospital ATM Tuanku Mizan** to see the delayed inbound service, a simulated estimate and anonymous seated and standing capacity. Refresh after the Driver delay report.
+
+The reservation and boarding steps are time-sensitive. If the imminent Wangsa duty has become unconfirmed, restart the fixture to restore the original timing and scenario. Press **Ctrl+C** in the demo terminal for orderly shutdown, then rerun `TEST_DATABASE_CONFIRM=FYP_BUS_INTEGRATION npm run demo:fixture` to create a fresh cluster and obtain a new URL. Use [the walkthrough](DEMO_GUIDE.md) and [fixture accounts](../framework/DEMO_ACCOUNTS.md) for the full sequence.
 
 Passenger Reservation and Boarding Management and Fleet Operations and Live Tracking remain parts of one application and database. Confirm the revised individual scope, rubric and submission wording with the supervisor. The evidence covers a prototype for a campus service.
 
