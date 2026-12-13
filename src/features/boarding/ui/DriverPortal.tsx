@@ -126,9 +126,11 @@ function errorMessage(data: unknown): string {
 
 export default function DriverPortal({
   initialUser,
+  initialTime,
   demoMode,
 }: {
   initialUser: CurrentUser;
+  initialTime: string;
   demoMode: boolean;
 }) {
   const { user, loading: userLoading } = useCurrentUser(initialUser);
@@ -404,7 +406,7 @@ export default function DriverPortal({
     return "No passengers currently on board";
   }
 
-  const nowMs = useOperationalClock(1_000);
+  const nowMs = useOperationalClock(1_000, Date.parse(initialTime));
   const earliestDeparture = manifest?.currentStop?.earliestDeparture;
   const isFinalStop = manifest?.currentStop != null && manifest.currentStop.position === manifest.stops.length - 1;
   const nextStop = manifest?.stops.find((stop) => !stop.actualArrival && !stop.actualDeparture && !stop.passedAt);

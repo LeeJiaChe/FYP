@@ -12,6 +12,7 @@ export default async function DriverPage() {
   return (
     <DriverPortal
       demoMode={await isFixtureDemoUiEnabled()}
+      initialTime={new Date().toISOString()}
       initialUser={{
         id: user.id,
         name: user.name,
