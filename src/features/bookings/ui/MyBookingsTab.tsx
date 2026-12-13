@@ -40,6 +40,31 @@ function journeyLabel(status: string) {
   return labels[status] ?? status.replaceAll("_", " ").toLowerCase();
 }
 
+const outcomeDescriptions: Record<string, string> = {
+  SERVICE_INTERRUPTED: "The shuttle stopped running before the end of this trip.",
+  SERVICE_CANCELLED: "The operator cancelled this service.",
+  PASSENGER_CANCELLED: "You cancelled this request.",
+  JOURNEY_REPLACED: "Another journey replaced this request.",
+  WALK_IN_BOARDED: "You boarded as a standing passenger.",
+  STOP_DEPARTED: "The shuttle left your pickup stop.",
+  FINAL_CAPACITY_REJECTION: "There was no standing room when the shuttle left.",
+  LATE_PROMOTION_EXEMPT: "No credit was deducted because your seat became available late.",
+  OPERATOR_ERROR_CORRECTED: "Staff corrected this attendance record.",
+  RESERVATION_CONFIRMED: "You received a reservation instead.",
+  ENTITLEMENT_CONFIRMED: "You already had a place on this service.",
+};
+
+function outcomeDescription(reason: string) {
+  return outcomeDescriptions[reason] ?? reason.replaceAll("_", " ").toLowerCase();
+}
+
+function requestStyle(status: string) {
+  if (status === "BOARDED" || status === "PROMOTED") return "is-confirmed";
+  if (["CANCELLED", "REJECTED_FULL", "INTERRUPTED"].includes(status)) return "is-cancelled";
+  if (status === "COMPLETED" || status === "EXPIRED") return "is-historical";
+  return "is-waitlist";
+}
+
 export default function MyBookingsTab(props: Props) {
   const { myBookings, waitlistEntries, walkInIntents } = props;
   const now = useOperationalClock();
@@ -57,7 +82,7 @@ export default function MyBookingsTab(props: Props) {
 
   function bookingRow(booking: any, focal = false) {
     const historical = classifyStudentJourney(booking, now) === "PAST";
-    const stateClass = ["CANCELLED", "NO_SHOW"].includes(booking.status)
+    const stateClass = ["CANCELLED", "NO_SHOW", "INTERRUPTED"].includes(booking.status)
       ? "is-cancelled"
       : historical
         ? "is-historical"
@@ -82,13 +107,25 @@ export default function MyBookingsTab(props: Props) {
           <p>
             {booking.trip.routeName} · Seat {booking.seatNumber} · {booking.trip.busPlateNumber}
           </p>
-          {booking.outcomeReason && <small>{booking.outcomeReason.replaceAll("_", " ").toLowerCase()}</small>}
-          {booking.checkedInAt && <small>Boarded via {booking.checkInMethod}</small>}
+          {booking.outcomeReason && <small>{outcomeDescription(booking.outcomeReason)}</small>}
+          {booking.checkedInAt && (
+            <small>
+              {booking.checkInMethod === "MANUAL"
+                ? "The driver checked your ID at boarding."
+                : booking.checkInMethod === "QR"
+                  ? "Boarded via QR"
+                  : "Boarding recorded"}
+            </small>
+          )}
           {booking.actualAlightedAt && (
             <small>
               {booking.alightingMethod === "AUTO_PLANNED_STOP"
                 ? "Completed automatically at the planned stop"
-                : "Alighted via " + booking.alightingMethod}
+                : booking.alightingMethod === "MANUAL"
+                  ? "The driver recorded your exit."
+                  : booking.alightingMethod === "QR"
+                    ? "Alighted via QR"
+                    : "Exit recorded"}
             </small>
           )}
           {focal && shouldShowStudentJourneyEta(booking, now) && (
@@ -173,16 +210,16 @@ export default function MyBookingsTab(props: Props) {
                 {walkInIntents.map((intent) => (
                   <article key={intent.id} className="journey-row alternative is-waitlist">
                     <div className="journey-main">
-                      <span className="journey-status is-waitlist">
+                      <span
+                        className={`journey-status ${requestStyle(intent.journey?.status ?? intent.status)}`}
+                      >
                         Standing · {journeyLabel(intent.journey?.status ?? intent.status)}
                       </span>
                       <h3>
                         {intent.boardingStopName} → {intent.dropOffStopName}
                       </h3>
                       <p>{intent.trip.routeName}</p>
-                      {intent.outcomeReason && (
-                        <small>{intent.outcomeReason.replaceAll("_", " ").toLowerCase()}</small>
-                      )}
+                      {intent.outcomeReason && <small>{outcomeDescription(intent.outcomeReason)}</small>}
                       {(intent.status === "PENDING" ||
                         (intent.status === "REJECTED_FULL" && !intent.outcomeReason)) && (
                         <small className="warning-copy">
@@ -215,7 +252,7 @@ export default function MyBookingsTab(props: Props) {
                 {waitlistEntries.map((entry) => (
                   <article key={entry.id} className="journey-row alternative is-waitlist">
                     <div className="journey-main">
-                      <span className="journey-status is-waitlist">
+                      <span className={`journey-status ${requestStyle(entry.status)}`}>
                         Waitlist · {journeyLabel(entry.status)}
                       </span>
                       <h3>
@@ -225,9 +262,7 @@ export default function MyBookingsTab(props: Props) {
                         {entry.trip.routeName} · {formatMytDateTime(entry.trip.departureTime)} MYT
                       </p>
                       <small>Joined {formatMytDateTime(entry.queuedAt)} MYT</small>
-                      {entry.outcomeReason && (
-                        <small>{entry.outcomeReason.replaceAll("_", " ").toLowerCase()}</small>
-                      )}
+                      {entry.outcomeReason && <small>{outcomeDescription(entry.outcomeReason)}</small>}
                       {entry.status === "WAITING" && (
                         <>
                           <p role="status">Queue position: #{entry.queuePosition} for this trip</p>
