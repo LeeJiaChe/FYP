@@ -799,3 +799,23 @@
     grid-template-columns: auto minmax(13rem, 1fr) minmax(20rem, 1.45fr);
   }
 }
+
+/* Keep the complete timetable toolbar reachable on a narrow screen. */
+@media (max-width: 760px) {
+  .admin-shell .timetable-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-shell .timetable-view .management-header .row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: stretch;
+  }
+  .admin-shell .timetable-view .management-header .row-actions button {
+    min-height: 44px;
+    flex: auto;
+  }
+  .admin-shell .timetable-route strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
