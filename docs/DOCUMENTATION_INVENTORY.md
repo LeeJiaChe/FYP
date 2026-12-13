@@ -78,6 +78,6 @@ The original tree and the previous full product specification are recoverable at
 | Removed active duplicates | None in Round 2. The earlier removed NOTES and Todo copies remain recoverable at the earlier baseline. |
 | Academic source material | Individual scope and evidence remain distinct from operational instructions. The owner questionnaire, reconciliation handoff and chapters stay outside published commits. |
 
-## Product design candidate
+## Accepted product design
 
-[PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) records the visual research, alternatives, interface decisions and review procedure for the proposed redesign.
+[PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) records the visual research, alternatives, interface decisions and review procedure for the accepted design and identifies the two local galleries.

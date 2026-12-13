@@ -6,11 +6,13 @@ The normal workspace on the configured Ubuntu/WSL installation is **`~/FYPBusSys
 
 | Command | Effect |
 |---|---|
-| `fyp-dev start` | Start both loopback services. Open [the application](http://127.0.0.1:3001/login) and use privately issued staff credentials. |
+| `fyp-dev start` | Start Next.js and Socket.IO together. Open [Campus Shuttle](http://localhost:3001/login). |
 | `fyp-dev status` | Check [Next.js on port 3001](http://127.0.0.1:3001/api/health) and [Socket.IO on port 4000](http://127.0.0.1:4000/health). Expect HTTP 200 from both after startup. |
 | `fyp-dev stop` | Stop both services. Shared data persists. |
 
-Use the exact `127.0.0.1` origin for browser and realtime access. If either service is unavailable, check for a port conflict, then run `fyp-dev stop`, `fyp-dev start` and `fyp-dev status`. Do not start duplicate processes.
+Use **`http://localhost:3001/login`** in the browser. Google Identity Services uses the registered browser origin. The launcher binds both services to IPv4 loopback and checks health using `127.0.0.1`. If either service is unavailable, check for a port conflict, then run `fyp-dev stop`, `fyp-dev start` and `fyp-dev status`. Do not start duplicate processes.
+
+The launcher loads the verified Student settings from private workstation storage. Leave the existing Web Client ID, exact email suffix and independently verified Workspace domain in place. Students use the Google button. Staff expand **Driver and admin sign-in** and use their privately issued credentials. A normal launch has no demo selector.
 
 The local application writes to **shared development data** through the restricted Prisma connection. Keep the migration-owner connection outside the application. Leave `RUN_SCHEDULED_JOBS=false`, demo switches off and optional providers disabled. Do not deploy migrations, replay reconciliation SQL, reset, seed or run test suites from this workspace as part of startup.
 
@@ -31,7 +33,7 @@ git pull --ff-only origin develop
 git switch -c feature/your-task
 ```
 
-The SHA in the [handoff](HANDOFF.md) identifies the cutover. Base new branches on the current `develop` tip.
+The [handoff](HANDOFF.md) records the accepted design and the earlier database cutover separately. Base new branches on the current `develop` tip.
 
 ## Isolated verification
 

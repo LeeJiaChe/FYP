@@ -12,9 +12,9 @@ fyp-dev start
 fyp-dev status
 ```
 
-Open [Sign in](http://127.0.0.1:3001/login). Both health checks should report HTTP 200. Run `fyp-dev stop` when finished.
+Open [Sign in](http://localhost:3001/login) for institutional Student access through Google or expand **Driver and admin sign-in**. Both health checks should report HTTP 200. Run `fyp-dev stop` when finished.
 
-**Changes persist in shared Supabase.** The [shared upgrade](docs/HANDOFF.md) is complete. The application uses a restricted runtime login. Leave scheduled jobs and optional providers disabled. Daily startup needs no migrations or seed.
+**Changes persist in shared Supabase.** The [shared upgrade](docs/HANDOFF.md) is complete. The application uses a restricted runtime login. Leave scheduled jobs, fixture logins and unrelated providers disabled. Daily startup needs no migrations or seed.
 
 ## Disposable demo and tests
 
@@ -34,4 +34,4 @@ TEST_DATABASE_CONFIRM=FYP_BUS_INTEGRATION npm run demo:fixture
 - [Technical architecture](framework/ARCHITECTURE.md) and [system diagrams](docs/SYSTEM_DESIGN.md) and [individual academic scope](framework/INDIVIDUAL_DOCUMENTATION_SCOPE.md)
 - [Development](docs/DEVELOPMENT.md), [authentication](docs/AUTHENTICATION_SETUP.md) and [deployment and recovery](docs/DEPLOYMENT_AND_RECOVERY.md)
 - [Handoff](docs/HANDOFF.md), [verification evidence](docs/TESTING_EVIDENCE.md) and [documentation inventory](docs/DOCUMENTATION_INVENTORY.md)
-- [Product traceability](docs/ROUND_2_TRACEABILITY.md) and [design and browser audit](docs/PRODUCT_EXPERIENCE.md)
+- [Accepted design and gallery guide](docs/PRODUCT_DESIGN.md), [product traceability](docs/ROUND_2_TRACEABILITY.md) and [earlier browser audit](docs/PRODUCT_EXPERIENCE.md)

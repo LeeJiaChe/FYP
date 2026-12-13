@@ -1,5 +1,13 @@
 # Product acceptance handoff
 
+## Accepted design on develop
+
+The owner approved the illustrated Campus Shuttle experience after reviewing the refinement gallery. On 13 December 2026, `develop` fast-forwarded seven commits from `24c71246` to [`bb803ccdf2b8fef335a2f45e0d0483213969bd49`](https://github.com/LeeJiaChe/FYP/commit/bb803ccdf2b8fef335a2f45e0d0483213969bd49). This closes the transformation and refinement phase. Continue incremental work from the latest `develop`.
+
+The [candidate verification](https://github.com/LeeJiaChe/FYP/actions/runs/49124248878) passed 429 tests across unit (280), architecture (21), PostgreSQL integration (99) and browser (29) suites. See the [develop verification for the application revision](https://github.com/LeeJiaChe/FYP/actions/runs/49130762421) and [accepted design record](PRODUCT_DESIGN.md). All 17 migrations and the Prisma schema were unchanged.
+
+The normal launcher served the accepted design and Google's sign-in button. Both health endpoints returned HTTP 200. The restricted runtime read stops, routes, buses, trips and trip stops in a read-only transaction. No migration, seed, permission change or shared data update was needed.
+
 ## Shared development cutover · 13 December 2026
 
 **Shared Supabase alignment is complete.** The engineering baseline was `f0385b1e3f55e1df0d868cafd48aaaeb6510286c`. [Develop verification](https://github.com/LeeJiaChe/FYP/actions/runs/49008358806) passed 427 automated tests using isolated fixtures. See the [checksum manifest](../prisma/operations/cutover.sha256) and [deployment and recovery guide](DEPLOYMENT_AND_RECOVERY.md).
@@ -13,9 +21,9 @@
 
 ## Daily development
 
-Use **`~/FYPBusSystem-develop`** on the configured WSL workstation. Start new work from the [latest `develop`](DEVELOPMENT.md#start-new-work). Run `fyp-dev start`, check `fyp-dev status`, and open [Sign in on port 3001](http://127.0.0.1:3001/login). Run `fyp-dev stop` when finished. The [development guide](DEVELOPMENT.md) covers the local launcher and isolated verification.
+Use **`~/FYPBusSystem-develop`** on the configured WSL workstation. Start new work from the [latest `develop`](DEVELOPMENT.md#start-new-work). Run `fyp-dev start`, check `fyp-dev status`, and open [Sign in on port 3001](http://localhost:3001/login). Run `fyp-dev stop` when finished. The [development guide](DEVELOPMENT.md) covers the local launcher and isolated verification.
 
-Shared edits persist. Keep scheduled jobs, fixture logins and optional providers disabled on this connection. Institutional Google sign-in, real email delivery, physical camera acceptance and hosted deployment remain unverified.
+Use the configured institutional Google account for Student access or expand **Driver and admin sign-in** for staff. The owner verified institutional sign-in before integration. The restart check confirmed the same configuration and the Google-rendered button without signing in as the owner. Shared edits persist. Leave scheduled jobs, fixture logins and unrelated providers disabled. Real email delivery, physical camera acceptance and hosted deployment remain outside this check.
 
 ## Product review history
 

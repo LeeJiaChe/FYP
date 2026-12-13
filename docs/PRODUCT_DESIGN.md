@@ -1,6 +1,12 @@
 # Campus Shuttle design review
 
-Candidate for visual review, based on develop at `24c71246`. The product specification still defines who may book, board and operate services. This record describes presentation decisions. The original [browser review](PRODUCT_EXPERIENCE.md) describes the previous interface.
+The owner accepted `bb803ccdf2b8fef335a2f45e0d0483213969bd49` after the final gallery review. The [handoff](HANDOFF.md) records the fast-forward from `24c71246`. Use the [normal development launcher](DEVELOPMENT.md#normal-shared-development) for incremental work.
+
+The accepted baseline retains the campus illustration, DM Sans, jade, mint and warm yellow palette, both themes, connected planner, wallet-style passes and role-specific operational views. The refinement adds the passenger stop diagram, clearer timing, a mobile notification sheet, linked promotion history and compact Driver and Admin controls.
+
+The original workstation checkout preserves `test-results/product-design/index.html` for the transformation and `test-results/product-refinement/index.html` for the final review. The corresponding ZIP files sit beside those folders. The refinement gallery includes 25 comparisons in both themes, using synthetic data. These local files remain outside Git.
+
+The design work began on `develop` at `24c71246`. The product specification still defines who may book, board and operate services. This record describes presentation decisions. The original [browser review](PRODUCT_EXPERIENCE.md) describes the previous interface.
 
 ## What changed the direction
 

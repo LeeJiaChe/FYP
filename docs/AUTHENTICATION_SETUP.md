@@ -7,8 +7,9 @@ Admin accounts continue to use an application email and password.
 
 ## Google Student sign-in
 
-Set `GOOGLE_STUDENT_EMAIL_DOMAIN` independently of `GOOGLE_STUDENT_HOSTED_DOMAIN` for the configured institution. The TAR UMT suffix in the example is the legacy demonstration context. Set the exact verified Workspace claim only after controlled operator validation. Password-based Student registration and email-verification endpoints require an independently verified disposable fixture.
+The configured WSL workstation already has verified Google Student settings. Use the [normal launcher](DEVELOPMENT.md#normal-shared-development) and open [Sign in](http://localhost:3001/login). Keep the exact Student email suffix and the independently verified Workspace hosted domain in private configuration. Password-based Student registration and email-verification endpoints require a verified disposable fixture.
 
+### Configuring a new environment
 
 1. In Google Cloud Console, select or create the project used for this
    application.
@@ -17,8 +18,8 @@ Set `GOOGLE_STUDENT_EMAIL_DOMAIN` independently of `GOOGLE_STUDENT_HOSTED_DOMAIN
 3. Under **Clients**, create an OAuth client with application type **Web
    application**.
 4. Add only approved browser origins under **Authorized JavaScript origins**.
-   Use the exact HTTPS origin for controlled provider testing. The [local launcher](DEVELOPMENT.md)
-   uses `http://127.0.0.1:3001` with Google sign-in disabled.
+   Use the exact HTTPS origin for hosted environments. The configured local
+   browser origin is `http://localhost:3001`.
 5. This application uses the GIS JavaScript popup callback and sends the
    returned ID token to its own `/api/auth/google/student` endpoint. It does not
    use the OAuth authorization-code redirect flow, so no redirect URI is needed
