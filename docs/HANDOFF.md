@@ -1,8 +1,21 @@
 # Product acceptance handoff
 
-## Shared database preparation
+## Shared development cutover · 13 December 2026
 
-The [MYT stability fix on develop](https://github.com/LeeJiaChe/FYP/actions/runs/49006529483) passed verification at `59fa82438053504eb5568d0f9774c81c0aadfb72`. The [operator runbook](DEPLOYMENT_AND_RECOVERY.md#shared-database-change-gate) and [checksum manifest](../prisma/operations/cutover.sha256) cover the proposed seven-to-seventeen upgrade, both schema repairs and one-time runtime provisioning. Disposable PostgreSQL 17 checks cover clean and restored paths, invalid cross-Trip endpoints, rollback and restricted application access. Keep actual-data evidence and custody records outside Git. No shared deployment is authorized by this handoff. Record the final release SHA, CI and fresh environment evidence in the private approval report before requesting a window.
+**Shared Supabase alignment is complete.** The engineering baseline was `f0385b1e3f55e1df0d868cafd48aaaeb6510286c`. [Develop verification](https://github.com/LeeJiaChe/FYP/actions/runs/49008358806) passed 427 automated tests using isolated fixtures. See the [checksum manifest](../prisma/operations/cutover.sha256) and [deployment and recovery guide](DEPLOYMENT_AND_RECOVERY.md).
+
+| Area | Verified at cutover |
+|---|---|
+| Migration history | Prisma advanced from 7 to 17 completed migrations. Every checksum matched. No pending, failed or rolled-back entries remained. Repeat deployment made no changes. |
+| Integrity | All 58 foreign keys were validated, including both same-Trip constraints on `TripSegment`. Both legacy assignment columns, values and foreign keys were preserved. `Route.defaultDriverId` now permits nulls. Original data matched before staff rotation. |
+| Access | The restricted runtime login is separate from the migration owner. All 28 tables have row-level security (RLS), with 27 runtime policies. API roles have no table privileges on these objects. The Supabase Data API is disabled. |
+| Application | Staff credential rotation invalidated prior sessions. Student records were unchanged. Staff sign-in, cross-role denials, fleet and Driver reads, a signed realtime subscription and both health endpoints passed on the shared connection. |
+
+## Daily development
+
+Use **`~/FYPBusSystem-develop`** on the configured WSL workstation. Start new work from the [latest `develop`](DEVELOPMENT.md#start-new-work). Run `fyp-dev start`, check `fyp-dev status`, and open [Sign in on port 3001](http://127.0.0.1:3001/login). Run `fyp-dev stop` when finished. The [development guide](DEVELOPMENT.md) covers the local launcher and isolated verification.
+
+Shared edits persist. Keep scheduled jobs, fixture logins and optional providers disabled on this connection. Institutional Google sign-in, real email delivery, physical camera acceptance and hosted deployment remain unverified.
 
 ## Product review history
 
@@ -24,9 +37,9 @@ The owner review fixed a Chromium layout viewport expansion at 320 px by letting
 | Demo | Guarded, private fixtures include overdue service, reported delay, compatible spare Bus and synthetic credit recovery. [Startup, walkthrough and shutdown](DEMO_GUIDE.md) |
 | Documentation | The product contract, technical architecture and handoff are current. Phase and prior acceptance records retain their evidence and revision history. [Inventory](DOCUMENTATION_INVENTORY.md) |
 
-## Interactive owner review
+## Historical interactive review · disposable fixtures only
 
-Start the guarded fixture command from a credential-free checkout and use the loopback URL it prints. From `/login`, choose **Student 1**, **Driver 1** or **Admin Staff** under **Demo Quick Login Accounts**, then select **Sign in**. Use a separate browser profile or context for each role. Open `/stop-display` in an anonymous fourth context. The local evidence directory `test-results/final-owner-review/` contains the live fixture record, screenshots and workflow observations.
+Start the guarded fixture command from a separate credential-free checkout and use the loopback URL it prints. From `/login`, choose **Student 1**, **Driver 1** or **Admin Staff** under **Demo Quick Login Accounts**, then select **Sign in**. Use a separate browser profile or context for each role. Open `/stop-display` in an anonymous fourth context.
 
 1. **Student.** Sign in as fixture Student 6, then reserve the imminent campus-to-Wangsa Maju Section 2 trip for the current MYT day. Confirm the numbered seat in **Journeys** before Driver starts boarding. To repeat the PV corridor promotion, use Student 5 to observe the seeded wait and Student 4 to cancel the full-journey reservation. Use Student 2 for **Account → Credit history** and the synthetic deduction and recovery.
 2. **Driver.** Use Driver 1 to start boarding, then **Manifest → E2E Boarding Student → Manual board**. Confirm the fixture card check and verify **On board**. Use Driver 2 and **More operations → Report expected delay** for the active inbound trip.
@@ -37,6 +50,6 @@ The reservation and boarding steps are time-sensitive. If the imminent Wangsa du
 
 Passenger Reservation and Boarding Management and Fleet Operations and Live Tracking remain parts of one application and database. Confirm the revised individual scope, rubric and submission wording with the supervisor. The evidence covers a prototype for a campus service.
 
-Shared Supabase remains read-only. Shared rollout requires a real backup, isolated restore, checksum and grant review and owner-authorized cutover. Verify institution-managed Workspace, actual email delivery, physical camera, external providers and hosting in separate controlled runs. Background push, SMS, school registry integration, physical GPS hardware, native apps and automatic fleet optimization remain outside scope.
+Background push, SMS, school registry integration, physical GPS hardware, native apps and automatic fleet optimization remain outside scope.
 
 Keep the previous review branches, develop, master, backups and private owner inputs. Future integration follows architectural review and separate authorization.

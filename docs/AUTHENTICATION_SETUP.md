@@ -16,9 +16,9 @@ Set `GOOGLE_STUDENT_EMAIL_DOMAIN` independently of `GOOGLE_STUDENT_HOSTED_DOMAIN
    for the operator's Workspace deployment.
 3. Under **Clients**, create an OAuth client with application type **Web
    application**.
-4. Add each exact browser origin under **Authorized JavaScript origins**:
-   - local development, normally `http://localhost:3000`;
-   - the production HTTPS origin, for example `https://shuttle.example`.
+4. Add only approved browser origins under **Authorized JavaScript origins**.
+   Use the exact HTTPS origin for controlled provider testing. The [local launcher](DEVELOPMENT.md)
+   uses `http://127.0.0.1:3001` with Google sign-in disabled.
 5. This application uses the GIS JavaScript popup callback and sends the
    returned ID token to its own `/api/auth/google/student` endpoint. It does not
    use the OAuth authorization-code redirect flow, so no redirect URI is needed
@@ -111,13 +111,13 @@ development fixtures and intentionally have no fake Google external identity.
 
 Only an Admin can search the bounded Student directory, inspect passenger history or change local account status. A reasoned suspension or reactivation increments the session version and records the actor, time and reason. Existing passenger obligations and history remain available to authorized operators. Local status applies to the prototype's account. Manual boarding requires visual confirmation of the physical identity card for all manual methods.
 
-## Database deployment prerequisite
+## Shared development status
 
-The repository migration adding nullable Student passwords,
-`GOOGLE_WORKSPACE_VERIFIED`, and `ExternalAuthIdentity` must be reviewed and
-deployed through the project's controlled migration process before enabling
-Google Student sign-in against a shared environment. Do not use `prisma db push`,
-reset the shared database, or run the destructive demo seed during deployment.
+The [completed shared upgrade](HANDOFF.md) includes nullable Student passwords,
+`GOOGLE_WORKSPACE_VERIFIED` and `ExternalAuthIdentity`. Google Student sign-in
+and real email delivery remain disabled pending separate provider approval and
+validation. Do not replay migrations, run `prisma db push`, reset or seed the
+shared database for authentication setup.
 
 ## Controlled operator acceptance
 

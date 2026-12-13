@@ -2,9 +2,25 @@
 
 An academic shuttle-service prototype with Student, Driver and Admin portals and a public stop display. It integrates the Passenger Reservation and Boarding Management System and Fleet Operations and Live Tracking in one Next.js application and PostgreSQL database, with a standalone Socket.io service. Location is simulated for demonstration.
 
-## Start a local fixture demo
+## Daily development on the configured WSL workstation
 
-Use a credential-free checkout, the Node version in `.nvmrc`, and PostgreSQL 17 on `PATH`. See the [demo guide](docs/DEMO_GUIDE.md) for the three-role walkthrough and public display.
+Use **`~/FYPBusSystem-develop`** for normal development. Start new work from the [latest `develop`](docs/DEVELOPMENT.md#start-new-work). The local `fyp-dev` launcher manages Next.js and Socket.IO together.
+
+```sh
+cd ~/FYPBusSystem-develop
+fyp-dev start
+fyp-dev status
+```
+
+Open [Sign in](http://127.0.0.1:3001/login). Both health checks should report HTTP 200. Run `fyp-dev stop` when finished.
+
+**Changes persist in shared Supabase.** The [shared upgrade](docs/HANDOFF.md) is complete. The application uses a restricted runtime login. Leave scheduled jobs and optional providers disabled. Daily startup needs no migrations or seed.
+
+## Disposable demo and tests
+
+The launcher and private configuration are specific to the configured workstation. For a fresh clone, automated tests or a demonstration, use the [isolated workflow](docs/DEVELOPMENT.md#isolated-verification).
+
+Use a separate credential-free checkout, the Node version in `.nvmrc`, and PostgreSQL 17 on `PATH`. See the [demo guide](docs/DEMO_GUIDE.md) for the three-role walkthrough and public display.
 
 ```sh
 npm ci
