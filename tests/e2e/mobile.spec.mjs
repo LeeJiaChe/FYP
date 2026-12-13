@@ -198,7 +198,7 @@ test("Home departure shortcuts prefill the real journey and support changing dir
 });
 
 test("a successful empty catalogue is distinct from a failed refresh", async ({page,baseURL}) => {
-  // Student 6 can still be on board from the QR scenario. Student 9 has no reservations.
+  // Student 6 can still be on board from the QR scenario. Student 9 has only a historical no-show.
   const login = await page.request.post("/api/auth/login", {
     headers: { origin: baseURL },
     data: { emailOrStudentId: "student9@student.tarc.edu.my", password: "password123" },
@@ -206,7 +206,7 @@ test("a successful empty catalogue is distinct from a failed refresh", async ({p
   expect(login.ok()).toBe(true);
   const reservations = await page.request.get("/api/bookings/mine");
   expect(reservations.ok()).toBe(true);
-  expect((await reservations.json()).bookings).toEqual([]);
+  expect((await reservations.json()).bookings.map((row) => row.status)).toEqual(["NO_SHOW"]);
   let failed = false;
   await page.route(/\/api\/trips\??$/, route => route.fulfill(failed
     ? {status:503,json:{error:"Offline"}}
