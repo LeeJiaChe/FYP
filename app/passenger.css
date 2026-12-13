@@ -1,0 +1,969 @@
+.student-shell {
+  --student-mobile-nav-base-height: 4.55rem;
+}
+.student-shell .student-content {
+  max-width: 68rem;
+  padding: 1.3rem 1rem 2rem;
+}
+.student-shell .student-desktop-nav {
+  justify-content: center;
+  gap: 0.6rem;
+}
+.student-shell .student-desktop-nav button {
+  font-size: 0.94rem;
+}
+.student-shell .student-mobile-nav {
+  background: var(--surface);
+  box-shadow: none;
+}
+.student-shell .student-mobile-nav button > span:last-child {
+  font-size: 0.73rem;
+  letter-spacing: -0.01em;
+  font-weight: 620;
+}
+.student-shell .student-mobile-nav button > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 29px;
+  border-radius: 20px;
+}
+.student-shell .student-mobile-nav button.active > span:first-child {
+  background: var(--accent-subtle);
+}
+.student-shell .student-mobile-nav button svg {
+  width: 21px;
+  height: 21px;
+}
+.student-shell .mobile-count {
+  background: var(--action-primary);
+  color: var(--on-brand);
+}
+.commute,
+.commute-start,
+.plan-columns,
+.ride-ticket,
+.route-results,
+.itinerary {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+}
+.commute {
+  gap: 1.6rem;
+}
+.commute :is(h1, h2),
+.route-results h2 {
+  font-weight: 760;
+  letter-spacing: -0.035em;
+  font-size: 1.35rem;
+}
+.commute .campus-art {
+  height: clamp(158px, 39vw, 225px);
+  border-radius: 22px;
+}
+.plan-launch,
+.running-bus,
+.request-link,
+.ride-buttons,
+.ride-title,
+.coming-up header,
+.plan header,
+.directions,
+.travel-day,
+.departure :is(footer, p, div) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.plan-launch {
+  background: var(--action-primary);
+  color: var(--on-brand);
+  border-radius: 16px;
+  font-size: 1.15rem;
+  font-weight: 730;
+  margin: -2.4rem 1rem 0;
+  min-height: 60px;
+  padding-inline: 1.2rem;
+  box-shadow: 0 8px 16px #00382f21;
+  z-index: 1;
+}
+.plan-launch:hover {
+  background: var(--action-primary-hover);
+}
+.plan-launch svg:last-child,
+.running-bus svg:last-child,
+.stop-choices svg:last-child {
+  margin-left: auto;
+}
+.running-bus,
+.request-link {
+  font-size: 0.88rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-height: 46px;
+  color: var(--accent);
+}
+.running-bus {
+  padding: 0.95rem 1rem;
+  border-radius: 16px;
+  background: var(--surface-selected);
+  color: var(--text);
+}
+.running-bus strong {
+  display: block;
+  font-weight: 730;
+  color: var(--accent);
+  margin-bottom: 0.12rem;
+}
+.running-bus svg {
+  flex: none;
+  color: var(--accent);
+}
+.request-link {
+  font-weight: 700;
+  justify-content: center;
+  width: 100%;
+  margin-top: 6px;
+}
+.ride-ticket {
+  gap: 0.8rem;
+  border-radius: 22px;
+  padding: 1.15rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+.ride-title,
+.coming-up header,
+.plan header,
+.departure div {
+  justify-content: space-between;
+}
+.ride-title b {
+  font-size: 0.94rem;
+  background: var(--sun);
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  color: var(--ink);
+}
+.ride-ticket > p {
+  font-size: 0.92rem;
+  margin-top: -0.5rem;
+  color: var(--text-secondary);
+}
+.ride-pair {
+  font-size: 1.1rem;
+  font-weight: 680;
+  display: grid;
+  gap: 14px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.ride-pair span,
+.endpoints label {
+  position: relative;
+  padding-left: 1.7rem;
+}
+.ride-pair span:before,
+.endpoints label:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.35rem;
+  border-radius: 50%;
+  width: 13px;
+  height: 13px;
+  border: 3px solid var(--accent);
+  background: var(--surface);
+  z-index: 1;
+}
+.ride-pair span + span:before,
+.endpoints label + label:before {
+  border-radius: 3px;
+  background: var(--accent);
+}
+.ride-pair span:first-child:after,
+.endpoints label:first-child:after {
+  content: "";
+  position: absolute;
+  width: 2px;
+  background: var(--accent);
+  left: 5.5px;
+  top: 1rem;
+  height: calc(100% + 10px);
+}
+.ride-buttons,
+.departure footer {
+  flex-wrap: wrap;
+}
+.ride-buttons button,
+.departure footer button {
+  flex: auto;
+  min-height: 48px;
+}
+.student-shell .student-eta-box {
+  border: none;
+  font-size: 0.87rem;
+  padding: 0.85rem;
+}
+.student-shell .student-eta-time strong {
+  font-size: 1.35rem;
+}
+.coming-up header p,
+.departure p,
+.quiet-state p,
+.service-list small {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  font-weight: 480;
+  line-height: 1.4;
+}
+.coming-up header button,
+.plan header button,
+.endpoints button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border-radius: 50%;
+  color: var(--accent);
+  flex: none;
+}
+.directions {
+  gap: 0.4rem;
+  margin: 0.95rem 0;
+  flex-wrap: wrap;
+}
+.directions button {
+  flex: auto;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 24px;
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+.directions button[aria-pressed="true"] {
+  background: var(--text);
+  border-color: transparent;
+  color: var(--canvas);
+}
+.service-list,
+.stop-choices {
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 0 1rem;
+  box-shadow: var(--shadow-card);
+}
+.service-list button,
+.stop-choices button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  overflow-wrap: anywhere;
+  padding: 1rem 0;
+  line-height: 1.3;
+}
+.service-list button + button,
+.stop-choices button + button {
+  border-top: 1px solid var(--border);
+}
+.service-list time {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.24rem;
+  font-weight: 760;
+  color: var(--accent);
+  letter-spacing: -0.03em;
+  min-width: 3.8rem;
+}
+.service-list strong {
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+.service-list small {
+  display: block;
+  margin-top: 3px;
+  letter-spacing: normal;
+  font-size: 0.8rem;
+}
+.service-list span {
+  flex: 1;
+}
+.service-list svg,
+.stop-choices svg {
+  color: var(--text-muted);
+  flex: none;
+}
+.service-list p,
+.quiet-state {
+  padding: 1.25rem;
+}
+.quiet-state {
+  background: var(--surface);
+  border-radius: 18px;
+  display: grid;
+  gap: 1rem;
+}
+.plan-columns {
+  gap: 1.35rem;
+  margin-top: 1rem;
+}
+.itinerary {
+  gap: 0.7rem;
+}
+.endpoints,
+.travel-day,
+.departure {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 1rem;
+  position: relative;
+  box-shadow: var(--shadow-card);
+}
+.endpoints {
+  padding: 0 3.4rem 0 1.1rem;
+}
+.endpoints label {
+  display: grid;
+  padding-block: 0.8rem;
+  gap: 0.15rem;
+}
+.endpoints label:before {
+  top: calc(50% - 6px);
+}
+.endpoints label:first-child:after {
+  top: 50%;
+  height: 100%;
+}
+.endpoints span,
+.travel-day {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  font-weight: 620;
+}
+.endpoints label + label {
+  border-top: 1px solid var(--border);
+}
+.endpoints button {
+  position: absolute;
+  right: 0.5rem;
+  top: calc(50% - 22px);
+  background: var(--surface-selected);
+}
+.plan select {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 670;
+  text-overflow: ellipsis;
+}
+.plan select:disabled {
+  color: var(--text-muted);
+}
+.travel-day svg {
+  flex: none;
+  color: var(--accent);
+}
+.itinerary .directions {
+  margin: 0;
+}
+.stop-choices button {
+  font-size: 0.97rem;
+  font-weight: 590;
+}
+.stop-choices svg:first-child {
+  color: var(--accent);
+}
+.route-results {
+  scroll-margin-top: 1rem;
+  padding-bottom: 1rem;
+}
+.departure {
+  display: grid;
+  gap: 0.55rem;
+  overflow-wrap: anywhere;
+}
+.departure div {
+  font-size: 1.46rem;
+  letter-spacing: -0.04em;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.departure div span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.83rem;
+  letter-spacing: normal;
+  color: var(--text-secondary);
+  justify-content: center;
+}
+.departure div span:before,
+.departure div span:after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-strong);
+}
+.departure b {
+  color: var(--warning);
+}
+.departure footer {
+  margin-top: 0.45rem;
+}
+.student-shell .seat-selection-flow :is(p, small, span) {
+  font-size: 0.91rem;
+  line-height: 1.45;
+}
+.student-shell .seat-confirmation-bar {
+  flex-wrap: wrap;
+}
+.student-shell .seat-journey-context {
+  padding: 1rem;
+  background: var(--surface-selected);
+  border-radius: 14px;
+}
+.student-shell .walk-in-alternative {
+  color: var(--text-secondary);
+  background: var(--surface-subtle);
+  padding: 1rem;
+  border-radius: 14px;
+}
+@media (hover: hover) {
+  .service-list button:hover,
+  .stop-choices button:hover,
+  .request-link:hover {
+    color: var(--accent);
+    background: var(--surface-subtle);
+  }
+}
+@media (max-width: 767px) {
+  .commute .campus-art {
+    margin: -1.3rem -1rem 0;
+    border-radius: 0;
+  }
+  .commute .restricted-banner + .campus-art {
+    margin-top: 0;
+  }
+  .plan-launch {
+    margin-inline: 0;
+  }
+  .commute,
+  .plan,
+  .route-results {
+    gap: 1rem;
+  }
+  .student-shell .nav-inner .nav-brand .block {
+    font-size: 1rem;
+  }
+}
+@media (min-width: 800px) {
+  .commute,
+  .plan-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .commute-start,
+  .itinerary {
+    position: sticky;
+    top: 5rem;
+  }
+  .commute .campus-art {
+    height: clamp(230px, 23vw, 290px);
+    background-position: 63% center;
+  }
+}
+.commute-start .plan-launch {
+  margin-top: -1.75rem;
+}
+.student-shell .seat-confirmation-bar {
+  position: static;
+  margin: 0;
+  padding: 1rem 0;
+}
+.student-shell .seat-confirmation-bar > div {
+  justify-content: end;
+}
+.student-shell :is(.journeys-view, .account-view) {
+  margin: auto;
+  max-width: 50rem;
+}
+.student-shell .journeys-view > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.student-shell .journey-row {
+  border: 0;
+  padding: 1rem;
+  margin: 0.7rem 0;
+  background: var(--surface);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+  align-items: start;
+}
+.student-shell .journey-row.focal {
+  border-top: 5px solid var(--accent);
+}
+.student-shell .journey-main h3 {
+  font-weight: 700;
+  font-size: 1.06rem;
+}
+.student-shell .journey-main :is(p, small),
+.student-shell .journey-time span {
+  font-size: 0.84rem;
+}
+.student-shell .journey-status {
+  font-size: 0.83rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 720;
+}
+.student-shell .journey-time time {
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
+  font-weight: 760;
+}
+.student-shell .journey-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.student-shell .journey-empty {
+  border: none;
+  background: var(--surface);
+  padding: 2rem 1rem;
+  border-radius: 18px;
+  text-align: center;
+}
+.student-shell .journey-empty p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  max-width: 32ch;
+}
+.student-shell .journey-empty:before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 140px;
+  background: url("/images/campus.webp") center/cover;
+  border-radius: 16px;
+  margin-bottom: 0.65rem;
+}
+@media (max-width: 700px) {
+  .student-shell .journey-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .student-shell .journey-time {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .student-shell .journey-actions button {
+    flex: auto;
+  }
+}
+.student-shell .account-view {
+  max-width: 38rem;
+  gap: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.passenger-profile,
+.personal-actions :is(a, button),
+.balance {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.passenger-profile {
+  padding-block: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.passenger-profile > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  font-size: 1.8rem;
+  font-weight: 730;
+  background: var(--sun);
+  color: var(--ink);
+}
+.passenger-profile h1 {
+  font-size: 1.45rem;
+  line-height: 1.2;
+  font-weight: 750;
+}
+.passenger-profile p,
+.balance p {
+  color: var(--text-secondary);
+  font-size: 0.87rem;
+}
+.personal-actions,
+.balance {
+  background: var(--surface);
+  padding: 0 1.1rem;
+  border-radius: 18px;
+}
+.personal-actions :is(a, button) {
+  width: 100%;
+  min-height: 56px;
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+.personal-actions button {
+  border-top: 1px solid var(--border);
+}
+.personal-actions :is(b, svg:last-child) {
+  margin-left: auto;
+  color: var(--accent);
+}
+.balance {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 1.1rem;
+  background: var(--surface-selected);
+  gap: 0.6rem;
+}
+.balance[data-restricted="true"] {
+  background: var(--danger-subtle);
+}
+.balance[data-restricted="true"] p {
+  color: var(--danger);
+}
+.balance strong {
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+.balance small {
+  font-size: 0.9rem;
+  font-weight: 560;
+  letter-spacing: normal;
+}
+.balance h2 {
+  font-weight: 720;
+  font-size: 1.1rem;
+}
+.balance details {
+  grid-column: 1/-1;
+  font-size: 0.91rem;
+}
+.balance summary {
+  line-height: 44px;
+  font-weight: 660;
+}
+.student-shell .account-empty {
+  min-height: 0;
+  display: flex;
+  padding: 1rem;
+  font-size: 0.9rem;
+  align-items: center;
+}
+.account-view .penalty-list li {
+  font-size: 0.88rem;
+  padding: 0.8rem 1rem;
+  border-top: 1px solid var(--border);
+}
+.wallet {
+  background: var(--paper);
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.wallet header {
+  background: #006658;
+  color: white;
+  padding: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.wallet header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.93rem;
+}
+.wallet header strong {
+  margin-left: auto;
+  border-radius: 8px;
+  background: #ffffff30;
+  padding: 0.35rem 0.5rem;
+}
+.wallet[data-purpose="standing"] header {
+  background: var(--sun);
+  color: var(--ink);
+}
+.wallet[data-purpose="exit"] header {
+  background: #34498a;
+}
+.wallet header h3 {
+  font-size: 1.13rem;
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  margin: 0.8rem 0 0.35rem;
+}
+.wallet header p {
+  font-size: 0.84rem;
+}
+.wallet header p[role="note"] {
+  margin-top: 0.55rem;
+}
+.wallet .pass-qr-area {
+  padding: 1rem 0.65rem;
+  gap: 0.4rem;
+  border-top: 2px dashed #9bb5b0;
+}
+.wallet .pass-qr {
+  box-shadow: none;
+  max-width: 100%;
+}
+.wallet .pass-qr img {
+  width: min(240px, 100%);
+  height: auto;
+  image-rendering: pixelated;
+}
+.wallet .pass-expiry,
+.wallet .pass-expiry strong,
+.wallet .demo-token p,
+.wallet .pass-qr-area > p {
+  color: var(--ink);
+}
+.wallet .pass-expiry {
+  font-size: 0.9rem;
+}
+.wallet .pass-expiry button,
+.wallet .demo-token button {
+  color: #006658;
+  min-height: 44px;
+}
+.wallet .demo-token {
+  background: #edf4f1;
+  color: var(--ink);
+  text-align: center;
+  border: none;
+}
+.shuttle-tracker,
+.track-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.shuttle-tracker h2 {
+  font-size: 1.18rem;
+  letter-spacing: -0.025em;
+  font-weight: 720;
+}
+.shuttle-tracker label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+.shuttle-tracker select {
+  flex: 1 1 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.stop-sequence,
+.position {
+  padding: 1rem;
+  background: var(--surface);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+.stop-sequence header {
+  padding: 1.15rem;
+  background: var(--surface-selected);
+  border-radius: 18px 18px 0 0;
+  margin: -1rem -1rem 1rem;
+}
+.stop-sequence header strong {
+  color: var(--warning);
+  font-size: 0.88rem;
+}
+.shuttle-tracker p,
+.position small {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.stop-sequence > p {
+  margin: 1rem 0 0.4rem;
+}
+.stop-sequence li {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  gap: 0.85rem;
+  align-items: center;
+  position: relative;
+  font-weight: 640;
+  font-size: 0.96rem;
+  padding: 0.7rem 0;
+}
+.stop-sequence li > span,
+.coordinate-route span,
+.coordinate-route b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--surface);
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--accent);
+  font-size: 0.85rem;
+}
+.stop-sequence li:not(:last-child):after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 2px;
+  height: 100%;
+  background: var(--accent);
+}
+.stop-sequence li.here > span {
+  background: var(--action-primary);
+  color: var(--on-brand);
+  box-shadow: 0 0 0 5px var(--accent-subtle);
+}
+.stop-sequence .passed {
+  color: var(--text-muted);
+}
+.stop-sequence small {
+  color: var(--accent);
+  display: block;
+}
+.position header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.position button {
+  padding: 0.8rem;
+}
+.coordinate-route {
+  position: relative;
+  background: var(--surface-subtle);
+  color: var(--accent);
+  height: 240px;
+  margin: 0.8rem 0;
+  border-radius: 12px;
+}
+.coordinate-route :is(span, b) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.coordinate-route b {
+  background: var(--sun);
+  color: var(--ink);
+  width: 40px;
+  height: 40px;
+  border: none;
+  box-shadow: 0 4px 12px #1235;
+}
+@media (min-width: 850px) {
+  .track-layout {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .shuttle-tracker label select {
+    flex-basis: 60%;
+  }
+}
+.student-shell .journeys-view > header {
+  flex-direction: row;
+  gap: 0.4rem;
+}
+.student-shell .journeys-view > header .btn-ghost {
+  min-width: 0;
+  padding-inline: 0.35rem;
+}
+/* The native picker keeps its full touch area even when the selected stop wraps. */
+.endpoints label strong {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-content: space-between;
+  font-size: 1rem;
+  font-weight: 680;
+  line-height: 1.35;
+}
+.endpoints label strong svg {
+  flex: none;
+}
+.endpoints strong + select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.endpoints label:has(select:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.student-shell .booking-success {
+  grid-template-columns: auto 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem;
+}
+.student-shell .booking-success .btn-ghost {
+  grid-area: 1 / 3;
+  padding-inline: 0.35rem;
+}
+.student-shell
+  .journeys-view
+  :is(.journey-sections, .journey-sections > section > div, .journey-sections > section > h2) {
+  background: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.student-shell .journey-sections > section + section {
+  padding-top: 1rem;
+}
+.pass-pending {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: center;
+  text-align: center;
+  color: var(--ink);
+  padding: 1.5rem 1rem;
+}
+.pass-pending p {
+  font-size: 0.94rem;
+}
+.wallet .demo-token .btn-ghost:hover,
+.wallet .demo-token .btn-ghost:focus-visible {
+  background: #d6eee4;
+  color: #06483e;
+}
+.wallet :is(.pass-qr-error, .pass-qr-placeholder) {
+  max-width: 100%;
+  font-size: 0.94rem;
+}

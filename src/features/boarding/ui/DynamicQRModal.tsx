@@ -31,42 +31,44 @@ export default function DynamicQRModal({ pass, demoMode, onClose }: DynamicQRMod
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchQRToken = useCallback(async function fetchQRToken() {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await fetch(pass.endpoint, {
-        method: "POST",
-        ...(pass.requestBody === undefined
-          ? {}
-          : {
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(pass.requestBody),
-            }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setError(typeof data.error === "string" ? data.error : data.error?.message || "Failed to issue pass");
-        return;
+  const fetchQRToken = useCallback(
+    async function fetchQRToken() {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await fetch(pass.endpoint, {
+          method: "POST",
+          ...(pass.requestBody === undefined
+            ? {}
+            : {
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(pass.requestBody),
+              }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setError(
+            typeof data.error === "string" ? data.error : data.error?.message || "Failed to issue pass",
+          );
+          return;
+        }
+        setQrDataUrl(data.qrDataUrl);
+        setDemoToken(demoMode ? data.token : null);
+        setCopied(false);
+        setTimeLeft(data.expiresInSeconds ?? 60);
+      } catch {
+        setError("Network error issuing the pass");
+      } finally {
+        setLoading(false);
       }
-      setQrDataUrl(data.qrDataUrl);
-      setDemoToken(demoMode ? data.token : null);
-      setCopied(false);
-      setTimeLeft(data.expiresInSeconds ?? 60);
-    } catch {
-      setError("Network error issuing the pass");
-    } finally {
-      setLoading(false);
-    }
-  }, [demoMode, pass.endpoint, pass.requestBody]);
+    },
+    [demoMode, pass.endpoint, pass.requestBody],
+  );
 
   useEffect(() => {
     const initialFetch = window.setTimeout(() => void fetchQRToken(), 0);
     const autoRefresh = window.setInterval(() => void fetchQRToken(), 45_000);
-    const timer = window.setInterval(
-      () => setTimeLeft((previous) => Math.max(previous - 1, 0)),
-      1_000,
-    );
+    const timer = window.setInterval(() => setTimeLeft((previous) => Math.max(previous - 1, 0)), 1_000);
     return () => {
       window.clearInterval(autoRefresh);
       window.clearInterval(timer);
@@ -88,34 +90,92 @@ export default function DynamicQRModal({ pass, demoMode, onClose }: DynamicQRMod
   const isWalkIn = pass.purpose === "Walk-in Boarding";
 
   return (
-    <Modal isOpen onClose={onClose} title={pass.title} description={isExit ? "Show this pass if the driver requests an exit scan at your destination." : "Present this pass to the driver when boarding."} maxWidth="md">
-      <div className={`boarding-pass ${isWalkIn ? "walk-in" : "reserved"}`}>
-        <div className="pass-heading">
-          <span className="pass-icon"><QrCode aria-hidden className="size-5" /></span>
-          <div><p className="eyebrow">{pass.purpose}</p><h3>{pass.routeName}</h3></div>
-          {pass.seatNumber ? <strong className="pass-seat">Seat {pass.seatNumber}</strong> : isWalkIn ? <span className="badge badge-amber">Standing request</span> : null}
-        </div>
-        {pass.journey && <p className="pass-journey">{pass.journey}</p>}
-        {pass.warning && <div className="pass-warning" role="note"><strong>Boarding not guaranteed</strong><span>{pass.warning}</span></div>}
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={pass.title}
+      description={
+        isExit
+          ? "Show this pass if the driver requests an exit scan at your destination."
+          : "Present this pass to the driver when boarding."
+      }
+      maxWidth="md"
+    >
+      <div className="wallet" data-purpose={isExit ? "exit" : isWalkIn ? "standing" : "reserved"}>
+        <header>
+          <div>
+            <QrCode aria-hidden size={22} />
+            <b>{pass.purpose}</b>
+            <strong>
+              {pass.seatNumber ? "Seat " + pass.seatNumber : isWalkIn ? "Standing request" : "Exit"}
+            </strong>
+          </div>
+          <h3>{pass.journey ?? pass.routeName}</h3>
+          {pass.journey && <p>{pass.routeName}</p>}
+          {pass.warning && (
+            <p role="note">
+              <b>Boarding not guaranteed</b> · {pass.warning}
+            </p>
+          )}
+        </header>
         <div className="pass-qr-area">
           {loading ? (
-            <div className="pass-qr-placeholder"><RefreshCw aria-hidden className="size-7 animate-spin" /><span>Issuing secure pass…</span></div>
-          ) : error ? (
-            <div className="pass-qr-error"><p>{error}</p><button onClick={() => void fetchQRToken()} className="btn-danger">Retry</button></div>
-          ) : qrDataUrl ? (
-            <div className="pass-qr"><Image unoptimized width={240} height={240} src={qrDataUrl} alt={`${pass.purpose} QR code`} className="size-60" /></div>
-          ) : null}
-          {!error && <div className="pass-expiry"><Clock aria-hidden className="size-4" /><span>Expires in</span><strong className="tabular-nums">{timeLeft}s</strong><button onClick={() => void fetchQRToken()} disabled={loading}>Refresh now</button></div>}
-          {!loading && !error && demoMode && demoToken && (
-            <div className="demo-token">
+            <div className="pass-qr-placeholder">
+              <RefreshCw aria-hidden className="size-7 animate-spin" />
+              <span>Issuing secure pass…</span>
+            </div>
+          ) : error === "Passenger boarding stop is not currently boardable" ? (
+            <div className="pass-pending" role="status">
+              <Clock size={30} aria-hidden />
+              <strong>Boarding is closed at your stop</strong>
               <p>
-                Development / Demo fallback only. Normal verification uses the camera QR scanner.
+                The QR code is available only while the driver is boarding at your pickup. This pass checks
+                again automatically.
               </p>
-              <button
-                type="button"
-                onClick={() => void copyDemoToken()}
-                className="btn-ghost"
-              >
+              <button type="button" className="btn-secondary" onClick={() => void fetchQRToken()}>
+                Check again
+              </button>
+            </div>
+          ) : error ? (
+            <div className="pass-qr-error" role="alert">
+              <p>{error}</p>
+              <button onClick={() => void fetchQRToken()} className="btn-danger">
+                Retry
+              </button>
+            </div>
+          ) : timeLeft === 0 ? (
+            <p role="alert">
+              Code expired.{" "}
+              <button className="btn-secondary" onClick={() => void fetchQRToken()}>
+                Refresh now
+              </button>
+            </p>
+          ) : qrDataUrl ? (
+            <div className="pass-qr">
+              <Image
+                unoptimized
+                width={240}
+                height={240}
+                src={qrDataUrl}
+                alt={`${pass.purpose} QR code`}
+                className="size-60"
+              />
+            </div>
+          ) : null}
+          {!loading && !error && timeLeft > 0 && (
+            <div className="pass-expiry">
+              <Clock aria-hidden className="size-4" />
+              <span>Expires in</span>
+              <strong className="tabular-nums">{timeLeft}s</strong>
+              <button onClick={() => void fetchQRToken()} disabled={loading}>
+                Refresh now
+              </button>
+            </div>
+          )}
+          {!loading && !error && timeLeft > 0 && demoMode && demoToken && (
+            <div className="demo-token">
+              <p>Demo only · Use the camera for normal boarding.</p>
+              <button type="button" onClick={() => void copyDemoToken()} className="btn-ghost">
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copied ? "Demo token copied" : "Copy demo token"}
               </button>

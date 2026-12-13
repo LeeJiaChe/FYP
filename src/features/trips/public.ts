@@ -31,3 +31,4 @@ export {
   selectAdminActiveTrips,
   type AdminLiveTripCandidate,
 } from "./domain/admin-live-operation";
+export type { TripListItem } from "./contracts/trip-list.types";

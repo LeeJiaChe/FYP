@@ -13,6 +13,7 @@ on:
       - release/recovery-r4-r6-final-acceptance
       - feature/core-system-v2
       - feature/product-experience-v2
+      - feature/product-design-transformation
 
 permissions:
   contents: read

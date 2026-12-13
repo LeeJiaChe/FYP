@@ -8,10 +8,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import Modal from "@/components/Modal";
 import { DriversTab, StudentsTab, useCurrentUser } from "@/features/identity/ui";
 import { TripsTab, useTrips } from "@/features/trips/ui";
-import {
-  resolveAdminMonitoredTripId,
-  selectAdminActiveTrips,
-} from "@/features/trips/public";
+import { resolveAdminMonitoredTripId, selectAdminActiveTrips } from "@/features/trips/public";
 import { LiveMonitoringTab } from "@/features/location/ui";
 import BusesTab from "@/features/fleet/ui/BusesTab";
 import RoutesTab from "@/features/fleet/ui/RoutesTab";
@@ -64,17 +61,26 @@ export default function AdminPortal({
 }) {
   const operationalNow = useOperationalClock(30_000, Date.parse(initialTime));
   const { user } = useCurrentUser(initialUser);
-  const { trips, fetchTrips } = useTrips();
+  const { trips, fetchTrips, tripsFailed, loadingTrips } = useTrips();
   const [activeTab, setActiveTab] = useState<AdminView>("dashboard");
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [adminNavOpen, setAdminNavOpen] = useState(false);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [activeTab]);
   const showTripOperations = activeTab === "dashboard" || activeTab === "live" || activeTab === "trips";
-  useAuthoritativeRefresh(() => { void fetchTrips(); }, 12_000, showTripOperations);
+  useAuthoritativeRefresh(
+    () => {
+      void fetchTrips();
+    },
+    12_000,
+    showTripOperations,
+  );
   useEffect(() => {
     if (activeTab !== "live" && activeTab !== "trips") return;
-    const query = window.setTimeout(() => { void fetchTrips(); }, 0);
+    const query = window.setTimeout(() => {
+      void fetchTrips();
+    }, 0);
     return () => window.clearTimeout(query);
   }, [activeTab, fetchTrips]);
   const adminMenuButtonRef = useRef<HTMLButtonElement>(null);
@@ -85,8 +91,7 @@ export default function AdminPortal({
   const activeTrips = selectAdminActiveTrips(trips);
   const activeTripId = resolveAdminMonitoredTripId(trips, selectedTripId);
   const [liveTripDetails, setLiveTripDetails] = useState<any>(null);
-  const displayedLiveTripDetails =
-    liveTripDetails?.id === activeTripId ? liveTripDetails : null;
+  const displayedLiveTripDetails = liveTripDetails?.id === activeTripId ? liveTripDetails : null;
 
   // CRUD Data State
   const [buses, setBuses] = useState<any[]>([]);
@@ -125,7 +130,12 @@ export default function AdminPortal({
   const [showBlockModal, setShowBlockModal] = useState(false);
   const [assignmentReason, setAssignmentReason] = useState("");
   const [editingDeparture, setEditingDeparture] = useState("");
-  const [arrivalCorrection, setArrivalCorrection] = useState<{ tripId: string; id: string; stopName: string; actualArrival: string } | null>(null);
+  const [arrivalCorrection, setArrivalCorrection] = useState<{
+    tripId: string;
+    id: string;
+    stopName: string;
+    actualArrival: string;
+  } | null>(null);
   const [arrivalReason, setArrivalReason] = useState("");
   const [confirmServiceTrip, setConfirmServiceTrip] = useState<string | null>(null);
   const [serviceTime, setServiceTime] = useState("");
@@ -178,7 +188,9 @@ export default function AdminPortal({
     fetchDrivers();
   }, []);
 
-  useAuthoritativeRefresh(() => { void fetchAppeals(); }, 15_000);
+  useAuthoritativeRefresh(() => {
+    void fetchAppeals();
+  }, 15_000);
   useEffect(() => {
     if (activeTab !== "dashboard" && activeTab !== "appeals") return;
     const timer = window.setTimeout(() => void fetchAppeals(), 0);
@@ -238,10 +250,7 @@ export default function AdminPortal({
   useEffect(() => {
     if (!activeTripId) return;
 
-    const initialFetch = window.setTimeout(
-      () => void fetchTripDetails(activeTripId),
-      0,
-    );
+    const initialFetch = window.setTimeout(() => void fetchTripDetails(activeTripId), 0);
 
     const fallback = window.setInterval(() => void fetchTripDetails(activeTripId), 15_000);
     return () => {
@@ -260,14 +269,9 @@ export default function AdminPortal({
   });
 
   async function refreshTripLifecycle(tripId: string) {
-    const [, refreshedTrips] = await Promise.all([
-      fetchTripDetails(tripId),
-      fetchTrips(),
-    ]);
+    const [, refreshedTrips] = await Promise.all([fetchTripDetails(tripId), fetchTrips()]);
     if (refreshedTrips) {
-      setSelectedTripId((current) =>
-        resolveAdminMonitoredTripId(refreshedTrips, current),
-      );
+      setSelectedTripId((current) => resolveAdminMonitoredTripId(refreshedTrips, current));
     }
   }
 
@@ -357,10 +361,7 @@ export default function AdminPortal({
         const nextAppeals = data.appeals || [];
         setAppeals(nextAppeals);
         setSelectedAppeal((current: any) =>
-          current
-            ? (nextAppeals.find((appeal: any) => appeal.id === current.id) ??
-              null)
-            : null,
+          current ? (nextAppeals.find((appeal: any) => appeal.id === current.id) ?? null) : null,
         );
         return nextAppeals;
       }
@@ -369,7 +370,6 @@ export default function AdminPortal({
     }
     return null;
   }
-
 
   function pendingBusTrips(busId: string | null) {
     return trips.filter((trip: any) => trip.busId === busId && trip.status === "NOT_STARTED");
@@ -383,19 +383,22 @@ export default function AdminPortal({
         method: editingBusId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          editingBusId ? { id: editingBusId, ...newBus,
-            confirmedTripIds: newBus.status !== "ACTIVE" && buses.find((bus: any) => bus.id === editingBusId)?.status === "ACTIVE"
-              ? pendingBusTrips(editingBusId).map((trip: any) => trip.id) : undefined,
-          } : newBus,
+          editingBusId
+            ? {
+                id: editingBusId,
+                ...newBus,
+                confirmedTripIds:
+                  newBus.status !== "ACTIVE" &&
+                  buses.find((bus: any) => bus.id === editingBusId)?.status === "ACTIVE"
+                    ? pendingBusTrips(editingBusId).map((trip: any) => trip.id)
+                    : undefined,
+              }
+            : newBus,
         ),
       });
 
       if (res.ok) {
-        toast.success(
-          editingBusId
-            ? "Bus updated successfully"
-            : "Bus created successfully",
-        );
+        toast.success(editingBusId ? "Bus updated successfully" : "Bus created successfully");
         setShowBusModal(false);
         setEditingBusId(null);
         setNewBus({
@@ -407,7 +410,9 @@ export default function AdminPortal({
         await Promise.all([fetchBuses(), fetchTrips()]);
       } else {
         const data = await res.json();
-        toast.error(typeof data.error === "string" ? data.error : data.error?.message || "Failed to save bus");
+        toast.error(
+          typeof data.error === "string" ? data.error : data.error?.message || "Failed to save bus",
+        );
       }
     } catch (err: any) {
       toast.error(err.message || "An error occurred");
@@ -472,35 +477,27 @@ export default function AdminPortal({
             driverId: newTrip.driverId || null,
             busId: newTrip.busId,
             reason: assignmentReason.trim() || undefined,
-            departureTime: newTrip.departureTime !== editingDeparture
-              ? mytLocalDateTimeToIso(newTrip.departureTime)
-              : undefined,
+            departureTime:
+              newTrip.departureTime !== editingDeparture
+                ? mytLocalDateTimeToIso(newTrip.departureTime)
+                : undefined,
           }
         : {
             routeId: newTrip.routeId,
             busId: newTrip.busId,
             driverId: newTrip.driverId || undefined,
             blockId: newTrip.blockId || undefined,
-            departureTime: newTrip.departureTime
-              ? mytLocalDateTimeToIso(newTrip.departureTime)
-              : "",
+            departureTime: newTrip.departureTime ? mytLocalDateTimeToIso(newTrip.departureTime) : "",
           };
 
-      const res = await fetch(
-        editingTripId ? `/api/trips/${editingTripId}` : "/api/trips",
-        {
-          method: editingTripId ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
+      const res = await fetch(editingTripId ? `/api/trips/${editingTripId}` : "/api/trips", {
+        method: editingTripId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
       if (res.ok) {
-        toast.success(
-          editingTripId
-            ? "Trip schedule updated"
-            : "Trip scheduled successfully",
-        );
+        toast.success(editingTripId ? "Trip schedule updated" : "Trip scheduled successfully");
         setShowTripModal(false);
         setEditingTripId(null);
         setNewTrip({
@@ -514,9 +511,7 @@ export default function AdminPortal({
         await Promise.all([fetchTrips(), fetchServiceBlocks()]);
       } else {
         const errData = await res.json();
-        toast.error(
-          `Failed to schedule trip: ${errData.error?.message || errData.error || res.status}`,
-        );
+        toast.error(`Failed to schedule trip: ${errData.error?.message || errData.error || res.status}`);
       }
     } catch (err: any) {
       toast.error(err.message || "An error occurred");
@@ -589,13 +584,14 @@ export default function AdminPortal({
   async function mutateSimple(url: string, method: string, body?: unknown) {
     const res = await fetch(url, {
       method,
-      headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await res.json();
     if (!res.ok)
-      throw new Error(typeof data.error === "string" ? data.error : data.error?.message || "Operation failed");
+      throw new Error(
+        typeof data.error === "string" ? data.error : data.error?.message || "Operation failed",
+      );
     return data;
   }
 
@@ -657,17 +653,11 @@ export default function AdminPortal({
     if (!driverForm) return;
     try {
       setIsSubmitting(true);
-      await mutateSimple(
-        "/api/admin/drivers",
-        driverForm.id ? "PATCH" : "POST",
-        {
-          ...(driverForm.id
-            ? { id: driverForm.id }
-            : { password: driverForm.password }),
-          name: driverForm.name,
-          email: driverForm.email,
-        },
-      );
+      await mutateSimple("/api/admin/drivers", driverForm.id ? "PATCH" : "POST", {
+        ...(driverForm.id ? { id: driverForm.id } : { password: driverForm.password }),
+        name: driverForm.name,
+        email: driverForm.email,
+      });
       toast.success(driverForm.id ? "Driver updated" : "Driver created");
       setDriverForm(null);
       fetchDrivers();
@@ -699,7 +689,8 @@ export default function AdminPortal({
       }
       if (kind === "bus") {
         const query = new URLSearchParams({ id: item.id });
-        if (item.status === "ACTIVE") pendingBusTrips(item.id).forEach((trip: any) => query.append("tripId", trip.id));
+        if (item.status === "ACTIVE")
+          pendingBusTrips(item.id).forEach((trip: any) => query.append("tripId", trip.id));
         await mutateSimple(`/api/admin/buses?${query}`, "DELETE");
         await Promise.all([fetchBuses(), fetchTrips()]);
         toast.success("Bus retired");
@@ -728,10 +719,7 @@ export default function AdminPortal({
     }
   }
 
-  async function handleReviewAppeal(
-    appealId: string,
-    status: "APPROVED" | "REJECTED",
-  ) {
+  async function handleReviewAppeal(appealId: string, status: "APPROVED" | "REJECTED") {
     setIsSubmitting(true);
     try {
       const res = await fetch(`/api/appeals/${appealId}`, {
@@ -773,7 +761,9 @@ export default function AdminPortal({
         await fetchAppeals();
       } else {
         const data = await res.json();
-        toast.error(typeof data.error === "string" ? data.error : data.error?.message || "Failed to process appeal");
+        toast.error(
+          typeof data.error === "string" ? data.error : data.error?.message || "Failed to process appeal",
+        );
         await fetchAppeals();
       }
     } catch (err: any) {
@@ -783,17 +773,20 @@ export default function AdminPortal({
     }
   }
 
-  const pendingAppeals = appeals.filter(
-    (appeal) => appeal.status === "PENDING",
-  ).length;
+  const pendingAppeals = appeals.filter((appeal) => appeal.status === "PENDING").length;
   const upcomingTrips = trips.filter(
-    (trip) =>
-      trip.status === "NOT_STARTED" &&
-      new Date(trip.departureTime).getTime() >= operationalNow,
+    (trip) => trip.status === "NOT_STARTED" && new Date(trip.departureTime).getTime() >= operationalNow,
   );
-  const unresolvedTrips = trips.filter((trip) => trip.serviceState === "SERVICE_UNCONFIRMED" || trip.serviceState === "AWAITING_STAFFING");
-  const conflictingDuties = activeTrips.filter((trip) => activeTrips.some((other) =>
-    other.id !== trip.id && (other.busId === trip.busId || (trip.driverId && other.driverId === trip.driverId))));
+  const unresolvedTrips = trips.filter(
+    (trip) => trip.serviceState === "SERVICE_UNCONFIRMED" || trip.serviceState === "AWAITING_STAFFING",
+  );
+  const conflictingDuties = activeTrips.filter((trip) =>
+    activeTrips.some(
+      (other) =>
+        other.id !== trip.id &&
+        (other.busId === trip.busId || (trip.driverId && other.driverId === trip.driverId)),
+    ),
+  );
   const attentionBuses = buses.filter((bus) => bus.status !== "ACTIVE");
   const adminNavigation: Array<{
     label: string;
@@ -811,7 +804,7 @@ export default function AdminPortal({
       ],
     },
     {
-      label: "Operations",
+      label: "Fleet & schedule",
       items: [
         { id: "trips", label: "Timetable", icon: Calendar },
         { id: "buses", label: "Buses", icon: Bus },
@@ -822,7 +815,10 @@ export default function AdminPortal({
     },
     {
       label: "Passengers",
-      items: [{ id: "students", label: "Students", icon: UserRound }, { id: "appeals", label: "Appeals", icon: CreditCard }],
+      items: [
+        { id: "students", label: "Students", icon: UserRound },
+        { id: "appeals", label: "Appeals", icon: CreditCard },
+      ],
     },
     {
       label: "Insights",
@@ -860,7 +856,6 @@ export default function AdminPortal({
         >
           <div className="admin-sidebar-heading">
             <div>
-              <p className="eyebrow">Operations</p>
               <strong>Administration</strong>
             </div>
             <button
@@ -880,6 +875,7 @@ export default function AdminPortal({
                     type="button"
                     key={id}
                     onClick={() => {
+                      setReviewOnly(false);
                       setActiveTab(id);
                       setAdminNavOpen(false);
                     }}
@@ -888,9 +884,7 @@ export default function AdminPortal({
                   >
                     <Icon aria-hidden className="size-4" />
                     <span>{label}</span>
-                    {id === "appeals" && pendingAppeals > 0 && (
-                      <small>{pendingAppeals}</small>
-                    )}
+                    {id === "appeals" && pendingAppeals > 0 && <small>{pendingAppeals}</small>}
                   </button>
                 ))}
               </section>
@@ -899,63 +893,57 @@ export default function AdminPortal({
         </aside>
 
         <main id="main-content" className="admin-content">
-          {activeTab === "dashboard" && (
-            <div className="admin-dashboard animate-fade-in">
-              <header className="admin-dashboard-header">
+          {showTripOperations && tripsFailed && (
+            <p role="alert">
+              Service updates unavailable.{" "}
+              <button className="btn-secondary" onClick={fetchTrips}>
+                Retry
+              </button>
+            </p>
+          )}
+          {activeTab === "dashboard" && !trips.length && loadingTrips && (
+            <p role="status">Loading operations…</p>
+          )}
+          {activeTab === "dashboard" && (trips.length > 0 || (!loadingTrips && !tripsFailed)) && (
+            <div className="dispatch">
+              <header>
                 <div>
-                  <h1>Operations overview</h1>
+                  <h1 className="section-title">Operations overview</h1>
                   <p>
-                    Current services, upcoming departures and items requiring action.
+                    {formatMytDate(new Date(operationalNow), {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    })}{" "}
+                    · {formatMytTime(new Date(operationalNow))} MYT
                   </p>
                 </div>
-                <time>
-                  {formatMytDate(new Date(operationalNow), {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                  })}
-                </time>
+                <button className="btn-secondary" onClick={() => setActiveTab("live")}>
+                  <Activity size={17} aria-hidden />
+                  Open Live Operations
+                </button>
               </header>
-              <section className="admin-command-stage">
-                <section className="operations-anchor">
-                  <div className="dashboard-section-heading">
-                    <div>
-                      <h2>Active operations</h2>
-                      <span
-                        className={`operations-live-count ${activeTrips.length > 0 ? "is-live" : "is-quiet"}`}
-                      >
-                        <i />
-                        {activeTrips.length} active
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => setActiveTab("live")}
-                    >
-                      Open Live Operations
-                    </button>
-                  </div>
-                  {activeTrips.length === 0 ? (
-                    <p className="dashboard-empty">
-                      No Trips are boarding or departed right now.
-                    </p>
-                  ) : (
-                    <div className="active-operation-list">
-                      {activeTrips.slice(0, 5).map((trip) => (
+              <div className="dispatch-grid">
+                <div>
+                  <section className="working-routes">
+                    <h2>
+                      In service <span>{activeTrips.length}</span>
+                    </h2>
+                    {!activeTrips.length && <p>No shuttles are currently running.</p>}
+                    {activeTrips.slice(0, 5).map((trip) => {
+                      const next = trip.tripStops?.find((stop) => !stop.actualDeparture && !stop.passedAt);
+                      return (
                         <article key={trip.id}>
-                          <time>
-                            {formatMytTime(trip.departureTime)}
-                          </time>
                           <div>
-                            <strong>{trip.routeName}</strong>
-                            <p>{trip.busPlateNumber}</p>
+                            <p>
+                              {trip.busPlateNumber} · {trip.status === "BOARDING" ? "Boarding" : "In service"}
+                              {!!trip.expectedDelayMinutes && <b> +{trip.expectedDelayMinutes} min</b>}
+                            </p>
+                            <h3>{trip.routeName}</h3>
+                            <p>{next && (next.actualArrival ? "At " : "Next · ") + next.stopName}</p>
                           </div>
-                          <span className="badge badge-blue">
-                            {trip.status}
-                          </span>
                           <button
-                            type="button"
+                            className="btn-secondary"
                             onClick={() => {
                               setSelectedTripId(trip.id);
                               setActiveTab("live");
@@ -964,61 +952,71 @@ export default function AdminPortal({
                             Monitor
                           </button>
                         </article>
-                      ))}
-                    </div>
-                  )}
-                </section>
-                <aside className="attention-queue">
-                  <p>Attention queue</p>
-                  <button type="button" onClick={() => setActiveTab("trips")}>
-                    <span>Services needing confirmation or staffing</span>
-                    <strong className="tabular-nums">{unresolvedTrips.length}</strong>
-                  </button>
-                  {conflictingDuties.length > 0 && <button type="button" onClick={() => setActiveTab("live")}>
-                    <span>Active trips with an assignment conflict</span>
-                    <strong className="tabular-nums">{conflictingDuties.length}</strong>
-                  </button>}
-                  <button type="button" onClick={() => setActiveTab("appeals")}>
-                    <span>Pending appeals</span>
-                    <strong className="tabular-nums">{pendingAppeals}</strong>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("buses")}>
-                    <span>Buses requiring attention</span>
-                    <strong className="tabular-nums">
-                      {attentionBuses.length}
-                    </strong>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("trips")}>
-                    <span>Upcoming Trips</span>
-                    <strong className="tabular-nums">
-                      {upcomingTrips.length}
-                    </strong>
-                  </button>
-                </aside>
-              </section>
-              <section className="upcoming-strip">
-                <div>
-                  <h2>Upcoming Trips</h2>
-                  <p>Next scheduled departures</p>
-                </div>
-                <div>
-                  {upcomingTrips.length === 0 ? (
-                    <p className="upcoming-empty">
-                      No upcoming Trips are scheduled.
-                    </p>
-                  ) : (
-                    upcomingTrips.slice(0, 4).map((trip) => (
+                      );
+                    })}
+                  </section>
+                  <section className="dispatch-next">
+                    <h2>
+                      Upcoming trips <span>{upcomingTrips.length}</span>
+                    </h2>
+                    {!upcomingTrips.length && <p>No upcoming departures scheduled.</p>}
+                    {upcomingTrips.slice(0, 6).map((trip) => (
                       <article key={trip.id}>
                         <time>
                           {formatMytTime(trip.departureTime)}
+                          <small>
+                            {formatMytDate(trip.departureTime, { month: "short", day: "numeric" })}
+                          </small>
                         </time>
-                        <strong>{trip.routeName}</strong>
+                        <div>
+                          <strong>{trip.routeName}</strong>
+                          <small>
+                            {trip.driverName || "Driver needed"}
+                            {trip.blockCode && " · " + trip.blockCode}
+                          </small>
+                        </div>
                         <span>{trip.busPlateNumber}</span>
                       </article>
-                    ))
-                  )}
+                    ))}
+                    <button
+                      className="btn-ghost"
+                      onClick={() => {
+                        setReviewOnly(false);
+                        setActiveTab("trips");
+                      }}
+                    >
+                      View all departures →
+                    </button>
+                  </section>
                 </div>
-              </section>
+                <aside>
+                  <h2>Needs attention</h2>
+                  <button
+                    onClick={() => {
+                      setReviewOnly(true);
+                      setActiveTab("trips");
+                    }}
+                  >
+                    Confirmation or staffing <b>{unresolvedTrips.length}</b>
+                  </button>
+                  {unresolvedTrips.slice(0, 3).map((t) => (
+                    <p key={t.id}>
+                      {formatMytTime(t.departureTime)} · {t.routeName}
+                    </p>
+                  ))}
+                  {!!conflictingDuties.length && (
+                    <button onClick={() => setActiveTab("live")}>
+                      Assignment conflicts <b>{conflictingDuties.length}</b>
+                    </button>
+                  )}
+                  <button onClick={() => setActiveTab("appeals")}>
+                    Pending appeals <b>{pendingAppeals}</b>
+                  </button>
+                  <button onClick={() => setActiveTab("buses")}>
+                    Inactive buses <b>{attentionBuses.length}</b>
+                  </button>
+                </aside>
+              </div>
             </div>
           )}
 
@@ -1098,8 +1096,7 @@ export default function AdminPortal({
                   name: route.name,
                   routeStops: route.routeStops.map((item: any) => ({
                     stopId: item.stop.id,
-                    travelDurationToNextMinutes:
-                      item.travelDurationToNextMinutes,
+                    travelDurationToNextMinutes: item.travelDurationToNextMinutes,
                   })),
                 });
                 setShowRouteModal(true);
@@ -1110,6 +1107,8 @@ export default function AdminPortal({
 
           {activeTab === "trips" && (
             <TripsTab
+              initialReviewOnly={reviewOnly}
+              blocks={serviceBlocks}
               isDriverPortal={false}
               trips={trips}
               onOpenModal={() => {
@@ -1147,7 +1146,10 @@ export default function AdminPortal({
                 setShowTripModal(true);
               }}
               onCancelTrip={handleCancelTrip}
-              onCorrectArrival={(tripId, stop) => { setArrivalReason(""); setArrivalCorrection({ tripId, ...stop }); }}
+              onCorrectArrival={(tripId, stop) => {
+                setArrivalReason("");
+                setArrivalCorrection({ tripId, ...stop });
+              }}
               onConfirmService={(trip) => {
                 setConfirmServiceTrip(trip.id);
                 setServiceTime("");
@@ -1157,11 +1159,7 @@ export default function AdminPortal({
           )}
 
           {activeTab === "drivers" && (
-            <DriversTab
-              drivers={drivers}
-              onCreate={() => handleDriver()}
-              onEdit={handleDriver}
-            />
+            <DriversTab drivers={drivers} onCreate={() => handleDriver()} onEdit={handleDriver} />
           )}
 
           {activeTab === "students" && <StudentsTab />}
@@ -1178,9 +1176,7 @@ export default function AdminPortal({
             />
           )}
 
-          {activeTab === "analytics" && (
-            <AnalyticsTab />
-          )}
+          {activeTab === "analytics" && <AnalyticsTab />}
         </main>
       </div>
 
@@ -1207,9 +1203,7 @@ export default function AdminPortal({
                 required
                 placeholder="e.g. TAR-1004"
                 value={newBus.plateNumber}
-                onChange={(e) =>
-                  setNewBus({ ...newBus, plateNumber: e.target.value })
-                }
+                onChange={(e) => setNewBus({ ...newBus, plateNumber: e.target.value })}
                 className="input-field"
               />
             </div>
@@ -1225,20 +1219,15 @@ export default function AdminPortal({
                 <select
                   id="bus-fleet-status"
                   value={newBus.status}
-                  onChange={(e) =>
-                    setNewBus({ ...newBus, status: e.target.value })
-                  }
+                  onChange={(e) => setNewBus({ ...newBus, status: e.target.value })}
                   className="input-field"
                 >
                   <option value="ACTIVE">ACTIVE</option>
                   <option value="MAINTENANCE">MAINTENANCE</option>
                 </select>
-                <p
-                  className="text-[11px] mt-1"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  Maintenance or retirement cancels future NOT_STARTED Trips
-                  through the central cancellation workflow.
+                <p className="text-[11px] mt-1" style={{ color: "var(--text-muted)" }}>
+                  Maintenance or retirement cancels future NOT_STARTED Trips through the central cancellation
+                  workflow.
                 </p>
               </div>
             )}
@@ -1282,10 +1271,7 @@ export default function AdminPortal({
                 onChange={(e) =>
                   setNewBus({
                     ...newBus,
-                    standingCapacity: Math.max(
-                      0,
-                      parseInt(e.target.value) || 0,
-                    ),
+                    standingCapacity: Math.max(0, parseInt(e.target.value) || 0),
                   })
                 }
                 className="input-field"
@@ -1293,28 +1279,25 @@ export default function AdminPortal({
             </div>
             {editingBusId && newBus.status !== "ACTIVE" && pendingBusTrips(editingBusId).length > 0 && (
               <section>
-                <p>Saving cancels the listed trips. Close this form and reassign them first to keep them in service.</p>
-                <ul>{pendingBusTrips(editingBusId).map((trip: any) => <li key={trip.id}>{trip.routeName} · {formatMytDateTime(trip.departureTime)} MYT</li>)}</ul>
+                <p>
+                  Saving cancels the listed trips. Close this form and reassign them first to keep them in
+                  service.
+                </p>
+                <ul>
+                  {pendingBusTrips(editingBusId).map((trip: any) => (
+                    <li key={trip.id}>
+                      {trip.routeName} · {formatMytDateTime(trip.departureTime)} MYT
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             <div className="admin-form-actions">
-              <button
-                type="button"
-                onClick={() => setShowBusModal(false)}
-                className="btn-ghost text-xs"
-              >
+              <button type="button" onClick={() => setShowBusModal(false)} className="btn-ghost text-xs">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="btn-primary text-xs"
-              >
-                {isSubmitting
-                  ? "Saving…"
-                  : editingBusId
-                    ? "Save Bus"
-                    : "Create Bus"}
+              <button type="submit" disabled={isSubmitting} className="btn-primary text-xs">
+                {isSubmitting ? "Saving…" : editingBusId ? "Save Bus" : "Create Bus"}
               </button>
             </div>
           </form>
@@ -1337,9 +1320,7 @@ export default function AdminPortal({
                 <select
                   required
                   value={newRoute.lineId}
-                  onChange={(event) =>
-                    setNewRoute({ ...newRoute, lineId: event.target.value })
-                  }
+                  onChange={(event) => setNewRoute({ ...newRoute, lineId: event.target.value })}
                   className="input-field"
                 >
                   <option value="">Select Service Line</option>
@@ -1382,17 +1363,12 @@ export default function AdminPortal({
                 required
                 placeholder="Example: Campus → Residence"
                 value={newRoute.name}
-                onChange={(e) =>
-                  setNewRoute({ ...newRoute, name: e.target.value })
-                }
+                onChange={(e) => setNewRoute({ ...newRoute, name: e.target.value })}
                 className="input-field"
               />
             </div>
             <div>
-              <p
-                className="block text-xs font-bold mb-1.5"
-                style={{ color: "var(--text-secondary)" }}
-              >
+              <p className="block text-xs font-bold mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 Ordered Stops and Travel Time to Next Stop
               </p>
               <div className="space-y-2">
@@ -1405,11 +1381,8 @@ export default function AdminPortal({
                       onChange={(e) =>
                         setNewRoute({
                           ...newRoute,
-                          routeStops: newRoute.routeStops.map(
-                            (item, itemIndex) =>
-                              itemIndex === index
-                                ? { ...item, stopId: e.target.value }
-                                : item,
+                          routeStops: newRoute.routeStops.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, stopId: e.target.value } : item,
                           ),
                         })
                       }
@@ -1432,17 +1405,13 @@ export default function AdminPortal({
                         onChange={(e) =>
                           setNewRoute({
                             ...newRoute,
-                            routeStops: newRoute.routeStops.map(
-                              (item, itemIndex) =>
-                                itemIndex === index
-                                  ? {
-                                      ...item,
-                                      travelDurationToNextMinutes: Math.max(
-                                        1,
-                                        parseInt(e.target.value) || 1,
-                                      ),
-                                    }
-                                  : item,
+                            routeStops: newRoute.routeStops.map((item, itemIndex) =>
+                              itemIndex === index
+                                ? {
+                                    ...item,
+                                    travelDurationToNextMinutes: Math.max(1, parseInt(e.target.value) || 1),
+                                  }
+                                : item,
                             ),
                           })
                         }
@@ -1450,9 +1419,7 @@ export default function AdminPortal({
                         title="Minutes to next stop"
                       />
                     ) : (
-                      <div className="input-field text-xs flex items-center">
-                        Final stop
-                      </div>
+                      <div className="input-field text-xs flex items-center">Final stop</div>
                     )}
                   </div>
                 ))}
@@ -1466,13 +1433,10 @@ export default function AdminPortal({
                         routeStops: [
                           ...newRoute.routeStops.slice(0, -1).map((item) => ({
                             ...item,
-                            travelDurationToNextMinutes:
-                              item.travelDurationToNextMinutes ?? 10,
+                            travelDurationToNextMinutes: item.travelDurationToNextMinutes ?? 10,
                           })),
                           {
-                            ...newRoute.routeStops[
-                              newRoute.routeStops.length - 1
-                            ],
+                            ...newRoute.routeStops[newRoute.routeStops.length - 1],
                             travelDurationToNextMinutes: 10,
                           },
                           { stopId: "", travelDurationToNextMinutes: null },
@@ -1489,15 +1453,11 @@ export default function AdminPortal({
                     onClick={() =>
                       setNewRoute({
                         ...newRoute,
-                        routeStops: newRoute.routeStops
-                          .slice(0, -1)
-                          .map((item, itemIndex, items) => ({
-                            ...item,
-                            travelDurationToNextMinutes:
-                              itemIndex === items.length - 1
-                                ? null
-                                : item.travelDurationToNextMinutes,
-                          })),
+                        routeStops: newRoute.routeStops.slice(0, -1).map((item, itemIndex, items) => ({
+                          ...item,
+                          travelDurationToNextMinutes:
+                            itemIndex === items.length - 1 ? null : item.travelDurationToNextMinutes,
+                        })),
                       })
                     }
                     className="btn-ghost text-xs"
@@ -1508,23 +1468,11 @@ export default function AdminPortal({
               </div>
             </div>
             <div className="admin-form-actions">
-              <button
-                type="button"
-                onClick={() => setShowRouteModal(false)}
-                className="btn-ghost text-xs"
-              >
+              <button type="button" onClick={() => setShowRouteModal(false)} className="btn-ghost text-xs">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="btn-primary text-xs"
-              >
-                {isSubmitting
-                  ? "Saving…"
-                  : editingRouteId
-                    ? "Save Route"
-                    : "Create Route"}
+              <button type="submit" disabled={isSubmitting} className="btn-primary text-xs">
+                {isSubmitting ? "Saving…" : editingRouteId ? "Save Route" : "Create Route"}
               </button>
             </div>
           </form>
@@ -1536,9 +1484,7 @@ export default function AdminPortal({
         <Modal
           isOpen
           onClose={() => setShowTripModal(false)}
-          title={
-            editingTripId ? "Reschedule / reassign Trip" : "Schedule new Trip"
-          }
+          title={editingTripId ? "Reschedule / reassign Trip" : "Schedule new Trip"}
           maxWidth="md"
         >
           <form onSubmit={handleCreateTrip} className="admin-form">
@@ -1620,9 +1566,7 @@ export default function AdminPortal({
                       return;
                     }
                     if (key === "blockId") {
-                      const block = serviceBlocks.find(
-                        (item: any) => item.id === e.target.value,
-                      );
+                      const block = serviceBlocks.find((item: any) => item.id === e.target.value);
                       setNewTrip({
                         ...newTrip,
                         blockId: e.target.value,
@@ -1657,9 +1601,7 @@ export default function AdminPortal({
                 type="datetime-local"
                 required
                 value={newTrip.departureTime}
-                onChange={(e) =>
-                  setNewTrip({ ...newTrip, departureTime: e.target.value })
-                }
+                onChange={(e) => setNewTrip({ ...newTrip, departureTime: e.target.value })}
                 className="input-field"
               />
             </div>
@@ -1667,81 +1609,137 @@ export default function AdminPortal({
             {editingTripId && (
               <label className="block text-xs">
                 Reassignment reason
-                <input className="input-field" value={assignmentReason} onChange={(event) => setAssignmentReason(event.target.value)} maxLength={240} />
+                <input
+                  className="input-field"
+                  value={assignmentReason}
+                  onChange={(event) => setAssignmentReason(event.target.value)}
+                  maxLength={240}
+                />
               </label>
             )}
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              Intermediate and final times are derived from the Route
-              travel-time offsets. A selected ServiceBlock locks the Trip to
-              that Block&apos;s Bus and assigns the next sequence automatically.
+              Intermediate and final times are derived from the Route travel-time offsets. A selected
+              ServiceBlock locks the Trip to that Block&apos;s Bus and assigns the next sequence
+              automatically.
             </p>
 
             <div className="admin-form-actions">
-              <button
-                type="button"
-                onClick={() => setShowTripModal(false)}
-                className="btn-ghost text-xs"
-              >
+              <button type="button" onClick={() => setShowTripModal(false)} className="btn-ghost text-xs">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="btn-primary text-xs"
-              >
-                {isSubmitting
-                  ? "Saving…"
-                  : editingTripId
-                    ? "Save Schedule"
-                    : "Schedule Trip"}
+              <button type="submit" disabled={isSubmitting} className="btn-primary text-xs">
+                {isSubmitting ? "Saving…" : editingTripId ? "Save Schedule" : "Schedule Trip"}
               </button>
             </div>
           </form>
         </Modal>
       )}
 
-      <Modal isOpen={arrivalCorrection !== null} title="Correct recorded arrival" onClose={() => setArrivalCorrection(null)}>
-        {arrivalCorrection && <form className="admin-form" onSubmit={async (event) => {
-          event.preventDefault();
-          if (isSubmitting) return;
-          setIsSubmitting(true);
-          try {
-            await mutateSimple(`/api/trips/${arrivalCorrection.tripId}/progress`, "POST", {
-              action: "CORRECT_ARRIVAL", stopId: arrivalCorrection.id, expectedArrival: arrivalCorrection.actualArrival,
-              confirmed: true, reason: arrivalReason,
-            });
-            setArrivalCorrection(null);
-            await fetchTrips();
-            toast.success("Arrival corrected. The original event was retained in the audit history.");
-          } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Correction failed");
-          } finally { setIsSubmitting(false); }
-        }}>
-          <p>{arrivalCorrection.stopName} · {formatMytDateTime(arrivalCorrection.actualArrival)} MYT</p>
-          <p>Confirm that this arrival was recorded in error. You can reverse it only if passenger records are unaffected.</p>
-          <label>Reason<textarea className="input-field" required minLength={10} maxLength={300} value={arrivalReason} onChange={(event) => setArrivalReason(event.target.value)} /></label>
-          <label><input type="checkbox" required /> I confirm this was a mistaken arrival</label>
-          <button className="btn-primary" type="submit" disabled={isSubmitting}>Confirm arrival correction</button>
-        </form>}
+      <Modal
+        isOpen={arrivalCorrection !== null}
+        title="Correct recorded arrival"
+        onClose={() => setArrivalCorrection(null)}
+      >
+        {arrivalCorrection && (
+          <form
+            className="admin-form"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (isSubmitting) return;
+              setIsSubmitting(true);
+              try {
+                await mutateSimple(`/api/trips/${arrivalCorrection.tripId}/progress`, "POST", {
+                  action: "CORRECT_ARRIVAL",
+                  stopId: arrivalCorrection.id,
+                  expectedArrival: arrivalCorrection.actualArrival,
+                  confirmed: true,
+                  reason: arrivalReason,
+                });
+                setArrivalCorrection(null);
+                await fetchTrips();
+                toast.success("Arrival corrected. The original event was retained in the audit history.");
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Correction failed");
+              } finally {
+                setIsSubmitting(false);
+              }
+            }}
+          >
+            <p>
+              {arrivalCorrection.stopName} · {formatMytDateTime(arrivalCorrection.actualArrival)} MYT
+            </p>
+            <p>
+              Confirm that this arrival was recorded in error. You can reverse it only if passenger records
+              are unaffected.
+            </p>
+            <label>
+              Reason
+              <textarea
+                className="input-field"
+                required
+                minLength={10}
+                maxLength={300}
+                value={arrivalReason}
+                onChange={(event) => setArrivalReason(event.target.value)}
+              />
+            </label>
+            <label>
+              <input type="checkbox" required /> I confirm this was a mistaken arrival
+            </label>
+            <button className="btn-primary" type="submit" disabled={isSubmitting}>
+              Confirm arrival correction
+            </button>
+          </form>
+        )}
       </Modal>
 
-      <Modal isOpen={confirmServiceTrip !== null} title="Confirm continuing service" onClose={() => setConfirmServiceTrip(null)}>
-        <form className="admin-form" onSubmit={async (event) => {
-          event.preventDefault();
-          try {
-            await mutateSimple(`/api/trips/${confirmServiceTrip}/progress`, "POST", {
-              action: "CONFIRM_SERVICE", serviceTime: mytLocalDateTimeToIso(serviceTime), reason: serviceReason,
-            });
-            setConfirmServiceTrip(null);
-            await fetchTrips();
-            toast.success("Continuing service confirmed");
-          } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Confirmation failed");
-          }
-        }}>
-          <label>Expected service start (MYT)<input className="input-field" type="datetime-local" required value={serviceTime} onChange={(event) => setServiceTime(event.target.value)} /></label>
-          <label>Reason<input className="input-field" required minLength={3} maxLength={300} value={serviceReason} onChange={(event) => setServiceReason(event.target.value)} /></label>
-          <button className="btn-primary" type="submit">Confirm service</button>
+      <Modal
+        isOpen={confirmServiceTrip !== null}
+        title="Confirm continuing service"
+        onClose={() => setConfirmServiceTrip(null)}
+      >
+        <form
+          className="admin-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            try {
+              await mutateSimple(`/api/trips/${confirmServiceTrip}/progress`, "POST", {
+                action: "CONFIRM_SERVICE",
+                serviceTime: mytLocalDateTimeToIso(serviceTime),
+                reason: serviceReason,
+              });
+              setConfirmServiceTrip(null);
+              await fetchTrips();
+              toast.success("Continuing service confirmed");
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : "Confirmation failed");
+            }
+          }}
+        >
+          <label>
+            Expected service start (MYT)
+            <input
+              className="input-field"
+              type="datetime-local"
+              required
+              value={serviceTime}
+              onChange={(event) => setServiceTime(event.target.value)}
+            />
+          </label>
+          <label>
+            Reason
+            <input
+              className="input-field"
+              required
+              minLength={3}
+              maxLength={300}
+              value={serviceReason}
+              onChange={(event) => setServiceReason(event.target.value)}
+            />
+          </label>
+          <button className="btn-primary" type="submit">
+            Confirm service
+          </button>
         </form>
       </Modal>
 
@@ -1756,47 +1754,214 @@ export default function AdminPortal({
           <form onSubmit={handleBulkPreview} className="admin-form">
             <label>
               <span>Directional Route</span>
-              <select required className="input-field" value={bulkInput.routeId} onChange={(event) => setBulkInput({ ...bulkInput, routeId: event.target.value })}>
+              <select
+                required
+                className="input-field"
+                value={bulkInput.routeId}
+                onChange={(event) => setBulkInput({ ...bulkInput, routeId: event.target.value })}
+              >
                 <option value="">Select Route</option>
-                {routes.map((route: any) => <option key={route.id} value={route.id}>{route.lineCode} · {route.direction} · {route.name}</option>)}
+                {routes.map((route: any) => (
+                  <option key={route.id} value={route.id}>
+                    {route.lineCode} · {route.direction} · {route.name}
+                  </option>
+                ))}
               </select>
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label><span>First service date</span><input required type="date" className="input-field" value={bulkInput.serviceDateFrom} onChange={(event) => setBulkInput({ ...bulkInput, serviceDateFrom: event.target.value })} /></label>
-              <label><span>Last service date</span><input required type="date" className="input-field" value={bulkInput.serviceDateTo} onChange={(event) => setBulkInput({ ...bulkInput, serviceDateTo: event.target.value })} /></label>
-              <label><span>Start time (MYT)</span><input required type="time" className="input-field" value={bulkInput.startTime} onChange={(event) => setBulkInput({ ...bulkInput, startTime: event.target.value })} /></label>
-              <label><span>End time (MYT)</span><input required type="time" className="input-field" value={bulkInput.endTime} onChange={(event) => setBulkInput({ ...bulkInput, endTime: event.target.value })} /></label>
+              <label>
+                <span>First service date</span>
+                <input
+                  required
+                  type="date"
+                  className="input-field"
+                  value={bulkInput.serviceDateFrom}
+                  onChange={(event) => setBulkInput({ ...bulkInput, serviceDateFrom: event.target.value })}
+                />
+              </label>
+              <label>
+                <span>Last service date</span>
+                <input
+                  required
+                  type="date"
+                  className="input-field"
+                  value={bulkInput.serviceDateTo}
+                  onChange={(event) => setBulkInput({ ...bulkInput, serviceDateTo: event.target.value })}
+                />
+              </label>
+              <label>
+                <span>Start time (MYT)</span>
+                <input
+                  required
+                  type="time"
+                  className="input-field"
+                  value={bulkInput.startTime}
+                  onChange={(event) => setBulkInput({ ...bulkInput, startTime: event.target.value })}
+                />
+              </label>
+              <label>
+                <span>End time (MYT)</span>
+                <input
+                  required
+                  type="time"
+                  className="input-field"
+                  value={bulkInput.endTime}
+                  onChange={(event) => setBulkInput({ ...bulkInput, endTime: event.target.value })}
+                />
+              </label>
             </div>
-            <label><span>Headway (minutes)</span><input required min={5} max={240} type="number" className="input-field" value={bulkInput.headwayMinutes} onChange={(event) => setBulkInput({ ...bulkInput, headwayMinutes: Number(event.target.value) })} /></label>
+            <label>
+              <span>Headway (minutes)</span>
+              <input
+                required
+                min={5}
+                max={240}
+                type="number"
+                className="input-field"
+                value={bulkInput.headwayMinutes}
+                onChange={(event) =>
+                  setBulkInput({ ...bulkInput, headwayMinutes: Number(event.target.value) })
+                }
+              />
+            </label>
             <fieldset>
               <legend className="text-xs font-bold mb-2">Weekdays (none selects every day)</legend>
               <div className="flex flex-wrap gap-3">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) => <label key={day} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={bulkInput.weekdays.includes(index)} onChange={() => setBulkInput({ ...bulkInput, weekdays: bulkInput.weekdays.includes(index) ? bulkInput.weekdays.filter((item) => item !== index) : [...bulkInput.weekdays, index] })} />{day}</label>)}
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) => (
+                  <label key={day} className="flex items-center gap-1 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={bulkInput.weekdays.includes(index)}
+                      onChange={() =>
+                        setBulkInput({
+                          ...bulkInput,
+                          weekdays: bulkInput.weekdays.includes(index)
+                            ? bulkInput.weekdays.filter((item) => item !== index)
+                            : [...bulkInput.weekdays, index],
+                        })
+                      }
+                    />
+                    {day}
+                  </label>
+                ))}
               </div>
             </fieldset>
             <fieldset>
               <legend className="text-xs font-bold mb-2">Bus rotation</legend>
               <div className="grid grid-cols-2 gap-2">
-                {buses.filter((bus: any) => bus.status === "ACTIVE").map((bus: any) => <label key={bus.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bulkInput.busIds.includes(bus.id)} onChange={() => setBulkInput({ ...bulkInput, busIds: bulkInput.busIds.includes(bus.id) ? bulkInput.busIds.filter((id) => id !== bus.id) : [...bulkInput.busIds, bus.id] })} />{bus.plateNumber}</label>)}
+                {buses
+                  .filter((bus: any) => bus.status === "ACTIVE")
+                  .map((bus: any) => (
+                    <label key={bus.id} className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={bulkInput.busIds.includes(bus.id)}
+                        onChange={() =>
+                          setBulkInput({
+                            ...bulkInput,
+                            busIds: bulkInput.busIds.includes(bus.id)
+                              ? bulkInput.busIds.filter((id) => id !== bus.id)
+                              : [...bulkInput.busIds, bus.id],
+                          })
+                        }
+                      />
+                      {bus.plateNumber}
+                    </label>
+                  ))}
               </div>
             </fieldset>
             <fieldset>
               <legend className="text-xs font-bold mb-2">Driver rotation (optional)</legend>
               <div className="grid grid-cols-2 gap-2">
-                {drivers.map((driver: any) => <label key={driver.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bulkInput.driverIds.includes(driver.id)} onChange={() => setBulkInput({ ...bulkInput, driverIds: bulkInput.driverIds.includes(driver.id) ? bulkInput.driverIds.filter((id) => id !== driver.id) : [...bulkInput.driverIds, driver.id] })} />{driver.name}</label>)}
+                {drivers.map((driver: any) => (
+                  <label key={driver.id} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={bulkInput.driverIds.includes(driver.id)}
+                      onChange={() =>
+                        setBulkInput({
+                          ...bulkInput,
+                          driverIds: bulkInput.driverIds.includes(driver.id)
+                            ? bulkInput.driverIds.filter((id) => id !== driver.id)
+                            : [...bulkInput.driverIds, driver.id],
+                        })
+                      }
+                    />
+                    {driver.name}
+                  </label>
+                ))}
               </div>
             </fieldset>
-            <label><span>ServiceBlock (optional; single date and matching Bus)</span><select className="input-field" value={bulkInput.blockId} onChange={(event) => setBulkInput({ ...bulkInput, blockId: event.target.value })}><option value="">No ServiceBlock</option>{serviceBlocks.map((block: any) => <option key={block.id} value={block.id}>{block.code} · {block.busPlateNumber}</option>)}</select></label>
-            {bulkPreview && <section className="rounded-xl border border-[var(--border)] p-3 space-y-2" aria-live="polite">
-              <strong>{bulkPreview.entries.length} proposed departures · {bulkPreview.canConfirm ? "ready to confirm" : "resolve failures first"}</strong>
-              <div className="max-h-52 overflow-auto space-y-1">
-                {bulkPreview.entries.map((entry: any) => <div key={entry.key} className="text-xs flex justify-between gap-3"><span>{formatMytDate(entry.departureTime)} {formatMytTime(entry.departureTime)} · {entry.busPlateNumber} · {entry.driverName}</span><span className={entry.errors.length ? "text-red-400" : entry.warnings.some((warning: any) => warning.status !== "CONTINUOUS_OK") ? "text-amber-400" : "text-emerald-400"}>{entry.errors.length ? entry.errors.join(", ") : entry.warnings.filter((warning: any) => warning.status !== "CONTINUOUS_OK").map((warning: any) => warning.status).join(", ") || "VALID"}</span></div>)}
-              </div>
-            </section>}
+            <label>
+              <span>ServiceBlock (optional; single date and matching Bus)</span>
+              <select
+                className="input-field"
+                value={bulkInput.blockId}
+                onChange={(event) => setBulkInput({ ...bulkInput, blockId: event.target.value })}
+              >
+                <option value="">No ServiceBlock</option>
+                {serviceBlocks.map((block: any) => (
+                  <option key={block.id} value={block.id}>
+                    {block.code} · {block.busPlateNumber}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {bulkPreview && (
+              <section className="rounded-xl border border-[var(--border)] p-3 space-y-2" aria-live="polite">
+                <strong>
+                  {bulkPreview.entries.length} proposed departures ·{" "}
+                  {bulkPreview.canConfirm ? "ready to confirm" : "resolve failures first"}
+                </strong>
+                <div className="max-h-52 overflow-auto space-y-1">
+                  {bulkPreview.entries.map((entry: any) => (
+                    <div key={entry.key} className="text-xs flex justify-between gap-3">
+                      <span>
+                        {formatMytDate(entry.departureTime)} {formatMytTime(entry.departureTime)} ·{" "}
+                        {entry.busPlateNumber} · {entry.driverName}
+                      </span>
+                      <span
+                        className={
+                          entry.errors.length
+                            ? "text-red-400"
+                            : entry.warnings.some((warning: any) => warning.status !== "CONTINUOUS_OK")
+                              ? "text-amber-400"
+                              : "text-emerald-400"
+                        }
+                      >
+                        {entry.errors.length
+                          ? entry.errors.join(", ")
+                          : entry.warnings
+                              .filter((warning: any) => warning.status !== "CONTINUOUS_OK")
+                              .map((warning: any) => warning.status)
+                              .join(", ") || "VALID"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
             <div className="admin-form-actions">
-              <button type="button" className="btn-ghost" onClick={() => setShowBulkModal(false)}>Cancel</button>
-              <button type="submit" disabled={isSubmitting || bulkInput.busIds.length === 0} className="btn-secondary">{isSubmitting ? "Checking…" : "Preview"}</button>
-              {bulkPreview?.canConfirm && <button type="button" disabled={isSubmitting} className="btn-primary" onClick={() => void handleBulkConfirm()}>Confirm {bulkPreview.entries.length} Trips</button>}
+              <button type="button" className="btn-ghost" onClick={() => setShowBulkModal(false)}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting || bulkInput.busIds.length === 0}
+                className="btn-secondary"
+              >
+                {isSubmitting ? "Checking…" : "Preview"}
+              </button>
+              {bulkPreview?.canConfirm && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  className="btn-primary"
+                  onClick={() => void handleBulkConfirm()}
+                >
+                  Confirm {bulkPreview.entries.length} Trips
+                </button>
+              )}
             </div>
           </form>
         </Modal>
@@ -1818,9 +1983,7 @@ export default function AdminPortal({
                 className="input-field"
                 placeholder="BLOCK-001"
                 value={newBlock.code}
-                onChange={(event) =>
-                  setNewBlock({ ...newBlock, code: event.target.value })
-                }
+                onChange={(event) => setNewBlock({ ...newBlock, code: event.target.value })}
               />
             </label>
             <label>
@@ -1830,9 +1993,7 @@ export default function AdminPortal({
                 type="date"
                 className="input-field"
                 value={newBlock.serviceDate}
-                onChange={(event) =>
-                  setNewBlock({ ...newBlock, serviceDate: event.target.value })
-                }
+                onChange={(event) => setNewBlock({ ...newBlock, serviceDate: event.target.value })}
               />
             </label>
             <label>
@@ -1841,9 +2002,7 @@ export default function AdminPortal({
                 required
                 className="input-field"
                 value={newBlock.busId}
-                onChange={(event) =>
-                  setNewBlock({ ...newBlock, busId: event.target.value })
-                }
+                onChange={(event) => setNewBlock({ ...newBlock, busId: event.target.value })}
               >
                 <option value="">Select Bus</option>
                 {buses
@@ -1856,11 +2015,7 @@ export default function AdminPortal({
               </select>
             </label>
             <div className="admin-form-actions">
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setShowBlockModal(false)}
-              >
+              <button type="button" className="btn-ghost" onClick={() => setShowBlockModal(false)}>
                 Cancel
               </button>
               <button className="btn-primary" disabled={isSubmitting}>
@@ -1885,9 +2040,7 @@ export default function AdminPortal({
                 className="input-field"
                 required
                 value={stopForm.code}
-                onChange={(event) =>
-                  setStopForm({ ...stopForm, code: event.target.value })
-                }
+                onChange={(event) => setStopForm({ ...stopForm, code: event.target.value })}
               />
             </label>
             <label>
@@ -1896,9 +2049,7 @@ export default function AdminPortal({
                 className="input-field"
                 required
                 value={stopForm.name}
-                onChange={(event) =>
-                  setStopForm({ ...stopForm, name: event.target.value })
-                }
+                onChange={(event) => setStopForm({ ...stopForm, name: event.target.value })}
               />
             </label>
             <div className="admin-form-grid">
@@ -1912,9 +2063,7 @@ export default function AdminPortal({
                   step="any"
                   required
                   value={stopForm.latitude}
-                  onChange={(event) =>
-                    setStopForm({ ...stopForm, latitude: event.target.value })
-                  }
+                  onChange={(event) => setStopForm({ ...stopForm, latitude: event.target.value })}
                 />
               </label>
               <label>
@@ -1927,18 +2076,12 @@ export default function AdminPortal({
                   step="any"
                   required
                   value={stopForm.longitude}
-                  onChange={(event) =>
-                    setStopForm({ ...stopForm, longitude: event.target.value })
-                  }
+                  onChange={(event) => setStopForm({ ...stopForm, longitude: event.target.value })}
                 />
               </label>
             </div>
             <div className="admin-form-actions">
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setStopForm(null)}
-              >
+              <button type="button" className="btn-ghost" onClick={() => setStopForm(null)}>
                 Cancel
               </button>
               <button className="btn-primary" disabled={isSubmitting}>
@@ -1963,9 +2106,7 @@ export default function AdminPortal({
                 className="input-field"
                 required
                 value={driverForm.name}
-                onChange={(event) =>
-                  setDriverForm({ ...driverForm, name: event.target.value })
-                }
+                onChange={(event) => setDriverForm({ ...driverForm, name: event.target.value })}
               />
             </label>
             <label>
@@ -1975,9 +2116,7 @@ export default function AdminPortal({
                 type="email"
                 required
                 value={driverForm.email}
-                onChange={(event) =>
-                  setDriverForm({ ...driverForm, email: event.target.value })
-                }
+                onChange={(event) => setDriverForm({ ...driverForm, email: event.target.value })}
               />
             </label>
             {!driverForm.id && (
@@ -1996,17 +2135,11 @@ export default function AdminPortal({
                     })
                   }
                 />
-                <small>
-                  At least 8 characters with upper/lowercase and a number.
-                </small>
+                <small>At least 8 characters with upper/lowercase and a number.</small>
               </label>
             )}
             <div className="admin-form-actions">
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setDriverForm(null)}
-              >
+              <button type="button" className="btn-ghost" onClick={() => setDriverForm(null)}>
                 Cancel
               </button>
               <button className="btn-primary" disabled={isSubmitting}>
@@ -2021,12 +2154,21 @@ export default function AdminPortal({
         isOpen={cancelTripTarget !== null}
         onClose={() => setCancelTripTarget(null)}
         title={cancelTripTarget?.status === "NOT_STARTED" ? "Cancel trip" : "End this service"}
-        description={cancelTripTarget ? `${cancelTripTarget.routeName} · ${cancelTripTarget.busPlateNumber} · ${formatMytTime(cancelTripTarget.departureTime)} MYT` : undefined}
+        description={
+          cancelTripTarget
+            ? `${cancelTripTarget.routeName} · ${cancelTripTarget.busPlateNumber} · ${formatMytTime(cancelTripTarget.departureTime)} MYT`
+            : undefined
+        }
         maxWidth="sm"
       >
         <form onSubmit={submitCancelTrip} className="admin-form">
-          <p>Open passenger requests will close and affected students will be notified. Active riders receive an interruption outcome. Completed journeys remain in history.</p>
-          <label><input type="checkbox" required /> I confirm the listed service should end</label>
+          <p>
+            Open passenger requests will close and affected students will be notified. Active riders receive
+            an interruption outcome. Completed journeys remain in history.
+          </p>
+          <label>
+            <input type="checkbox" required /> I confirm the listed service should end
+          </label>
           <label>
             <span>Cancellation reason</span>
             <textarea
@@ -2038,11 +2180,7 @@ export default function AdminPortal({
             />
           </label>
           <div className="admin-form-actions">
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => setCancelTripTarget(null)}
-            >
+            <button type="button" className="btn-ghost" onClick={() => setCancelTripTarget(null)}>
               Keep Trip
             </button>
             <button className="btn-danger" disabled={isSubmitting}>
@@ -2065,16 +2203,18 @@ export default function AdminPortal({
         }
         message={
           destructiveTarget?.kind === "bus"
-            ? `Retire ${destructiveTarget.item.plateNumber}? Affected trips: ${pendingBusTrips(destructiveTarget.item.id).map((trip: any) => `${trip.routeName} (${formatMytDateTime(trip.departureTime)} MYT)`).join(", ") || "none"}. Use Timetable to reassign affected trips before confirming.`
+            ? `Retire ${destructiveTarget.item.plateNumber}? Affected trips: ${
+                pendingBusTrips(destructiveTarget.item.id)
+                  .map((trip: any) => `${trip.routeName} (${formatMytDateTime(trip.departureTime)} MYT)`)
+                  .join(", ") || "none"
+              }. Use Timetable to reassign affected trips before confirming.`
             : destructiveTarget?.kind === "route"
               ? `Deactivate ${destructiveTarget.item.name}? Existing Trips are not rewritten.`
               : destructiveTarget
                 ? `Deactivate ${destructiveTarget.item.code}? Historical Trip snapshots remain readable.`
                 : ""
         }
-        confirmText={
-          destructiveTarget?.kind === "bus" ? "Retire bus" : "Deactivate"
-        }
+        confirmText={destructiveTarget?.kind === "bus" ? "Retire bus" : "Deactivate"}
         cancelText="Go back"
         isDestructive
       />

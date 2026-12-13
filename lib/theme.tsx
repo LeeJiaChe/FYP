@@ -14,7 +14,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({
   children,
-  initialTheme = "dark",
+  initialTheme = "light",
 }: {
   children: ReactNode;
   initialTheme?: ThemeId;
@@ -26,7 +26,7 @@ export function ThemeProvider({
     document.documentElement.dataset.theme = nextTheme;
     document.documentElement.classList.toggle("theme-dark", nextTheme === "dark");
     document.documentElement.classList.toggle("theme-light", nextTheme === "light");
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", nextTheme === "dark" ? "#0b0e12" : "#f3f1ed");
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", nextTheme === "dark" ? "#091f23" : "#f3f7f5");
     localStorage.setItem("fyp-theme", nextTheme);
     document.cookie = `fyp-theme=${nextTheme}; path=/; max-age=31536000; samesite=lax`;
   }

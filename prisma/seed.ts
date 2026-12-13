@@ -161,7 +161,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
     data: [
       {
         studentId: "24WAB01234",
-        name: "John Student",
+        name: extendedDemo ? "Noah Lee" : "John Student",
         email: "student1@student.tarc.edu.my",
         passwordHash: defaultPasswordHash,
         role: "STUDENT",
@@ -203,7 +203,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
       },
       {
         studentId: "24WAB01239",
-        name: "E2E Reservation Student",
+        name: extendedDemo ? "Amira Tan" : "E2E Reservation Student",
         email: "student6@student.tarc.edu.my",
         passwordHash: defaultPasswordHash,
         role: "STUDENT",
@@ -211,7 +211,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
       },
       {
         studentId: "24WAB01240",
-        name: "E2E Waitlist Student",
+        name: extendedDemo ? "Asha Kumar" : "E2E Waitlist Student",
         email: "student7@student.tarc.edu.my",
         passwordHash: defaultPasswordHash,
         role: "STUDENT",
@@ -219,7 +219,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
       },
       {
         studentId: "24WAB01241",
-        name: "E2E Walk-in Student",
+        name: extendedDemo ? "Yun Lim" : "E2E Walk-in Student",
         email: "student8@student.tarc.edu.my",
         passwordHash: defaultPasswordHash,
         role: "STUDENT",
@@ -227,7 +227,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
       },
       {
         studentId: "24WAB01242",
-        name: "E2E Appeal Student",
+        name: extendedDemo ? "Ravi Wong" : "E2E Appeal Student",
         email: "student9@student.tarc.edu.my",
         passwordHash: defaultPasswordHash,
         role: "STUDENT",
@@ -236,7 +236,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
       },
       {
         studentId: "24WAB01243",
-        name: "E2E Boarding Student",
+        name: extendedDemo ? "Hana Ng" : "E2E Boarding Student",
         email: "student10@student.tarc.edu.my",
         passwordHash: defaultPasswordHash,
         role: "STUDENT",
@@ -828,6 +828,7 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
     where: { id: demoTrips[4]!.id },
     include: {
       tripStops: { orderBy: { position: "asc" } },
+      tripSegments: { orderBy: {position: "asc"} },
       tripSeats: { orderBy: { seatNumber: "asc" } },
     },
   });
@@ -868,6 +869,22 @@ async function seedFixtures(prisma: Prisma.TransactionClient, extendedDemo: bool
     },
   });
   if (extendedDemo) {
+    // Historical ride in the guarded walkthrough only. Keep its original seat claims.
+    const completed = await prisma.booking.create({
+      data: {
+        studentId: student1.id, tripId: historicalTrip.id, tripSeatId: historicalTrip.tripSeats[2]!.id,
+        boardingTripStopId: historicalBoardingStop.id, dropOffTripStopId: historicalDropOffStop.id,
+        createdAt: new Date(historicalTrip.departureTime.getTime() - 3600_000),
+        checkedInAt: historicalTrip.departureTime, checkInMethod: "QR", checkedInById: driver2.id,
+        actualAlightedAt: historicalProgressAt, alightingMethod: "AUTO_PLANNED_STOP", status: "COMPLETED",
+      },
+    });
+    await prisma.reservedSeatSegment.createMany({
+      data: historicalTrip.tripSegments.slice(0, historicalDropOffStop.position).map(segment => ({
+        id: randomUUID(), bookingId: completed.id, tripId: historicalTrip.id,
+        tripSeatId: completed.tripSeatId, tripSegmentId: segment.id,
+      })),
+    });
     await prisma.user.update({ where: { id: student2.id }, data: { creditRecoveryCursor: historicalProgressAt } });
     await prisma.creditAdjustment.create({
       data: {

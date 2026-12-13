@@ -23,7 +23,7 @@ export default function LiveMonitoringTab({
   return (
     <div className="live-operations animate-fade-in">
       <header className="live-operations-header">
-        <div><p className="eyebrow">Live operations</p><h1 className="section-title">Current fleet activity</h1><p className="section-subtitle">Operational Trip state, current segment occupancy and persisted telemetry.</p></div>
+        <div><p className="eyebrow">Live operations</p><h1 className="section-title">Current fleet activity</h1><p className="section-subtitle">Follow a shuttle, check capacity and review stop events.</p></div>
         <button
           onClick={onRefresh}
           className="btn-ghost"
@@ -36,7 +36,7 @@ export default function LiveMonitoringTab({
         <Activity aria-hidden />
         <label htmlFor="live-trip-select">
           <span>Select Active Trip to Monitor</span>
-          <small>Boarding and departed Trips</small>
+          <small>Boarding or in service</small>
         </label>
             <select
               id="live-trip-select"

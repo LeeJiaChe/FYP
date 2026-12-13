@@ -111,7 +111,7 @@ export function AdminTripEtaPanel({
         <div className="flex items-center gap-2">
           <Activity className="size-4 text-blue-600 dark:text-blue-400" />
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Operational ETA Predictions
+            Arrival estimates
           </h3>
         </div>
         <div className="flex items-center gap-2">
@@ -142,7 +142,7 @@ export function AdminTripEtaPanel({
           <>
             <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
               <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-                Next Stop ({nextStop?.stopCode ?? "N/A"})
+                Next stop ({nextStop?.stopCode.replaceAll("_"," ") ?? "N/A"})
               </span>
               <strong className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
                 {nextStopMinutes !== null ? `~${nextStopMinutes} min` : "No ETA"}
@@ -156,7 +156,7 @@ export function AdminTripEtaPanel({
 
             <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
               <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-                Final Stop ({finalStop?.stopCode ?? "Final"})
+                Last stop ({finalStop?.stopCode.replaceAll("_"," ") ?? "Final"})
               </span>
               <strong className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
                 {finalStopMinutes !== null ? `~${finalStopMinutes} min` : "No ETA"}
@@ -172,7 +172,7 @@ export function AdminTripEtaPanel({
 
         <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
           <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-            Traffic Impact
+            Traffic impact
           </span>
           <strong
             className={`text-sm font-bold tabular-nums ${
@@ -192,7 +192,7 @@ export function AdminTripEtaPanel({
 
         <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
           <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-            Timetable Variance
+            Schedule difference
           </span>
           <strong
             className={`text-sm font-bold tabular-nums ${

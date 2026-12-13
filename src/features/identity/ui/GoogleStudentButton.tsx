@@ -119,12 +119,12 @@ export function GoogleStudentButton() {
 
   return (
     <div className="space-y-3">
-      <Script
+      {configuration?.configured && <Script
         src="https://accounts.google.com/gsi/client"
         strategy="afterInteractive"
         onReady={() => setScriptReady(true)}
         onError={() => setError("Google sign-in could not be loaded.")}
-      />
+      />}
       {configuration === null ? (
         <div className="btn-secondary w-full" aria-live="polite">
           Loading Google sign-in…
@@ -136,10 +136,11 @@ export function GoogleStudentButton() {
           ref={containerRef}
         />
       ) : (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-          Google Student sign-in is not configured on this environment.
+        <div className="auth-note" role="status">
+          Google sign-in isn’t configured here.
         </div>
       )}
+      {configuration?.configured && !scriptReady && !error && <p role="status">Loading Google sign-in…</p>}
       {busy && (
         <p className="text-center text-xs text-[var(--text-secondary)]" aria-live="polite">
           Verifying your institutional Google account…
@@ -147,7 +148,7 @@ export function GoogleStudentButton() {
       )}
       {error && (
         <p className="text-xs text-red-400" role="alert">
-          {error}
+          {error} <button type="button" className="btn-ghost" onClick={() => window.location.reload()}>Retry</button>
         </p>
       )}
     </div>

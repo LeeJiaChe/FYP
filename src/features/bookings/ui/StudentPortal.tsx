@@ -45,12 +45,12 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
   // Trips state
   const [routes, setRoutes] = useState<any[]>([]);
-  const { trips, fetchTrips } = useTrips();
+  const { trips, loadingTrips, tripsFailed, fetchTrips } = useTrips();
+  const [shortcut, setShortcut] = useState<(typeof trips)[number]>();
 
-  function setActiveTab(next: StudentView) {
-    // The catalogue is only polled while browsing or tracking. Refresh it
-    // on entry so a long-lived session sees newly published departures.
-    if (next === "book" || next === "track") void fetchTrips();
+  function setActiveTab(next: StudentView, service?: (typeof trips)[number]) {
+    if (next === "book") setShortcut(service);
+    if (["book", "track", "home"].includes(next)) void fetchTrips();
     selectTab(next);
   }
 
@@ -120,7 +120,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
   useAuthoritativeRefresh(() => {
     if (activeTab === "account" || activeTab === "home") void fetchPenalties();
     if (activePass || ["home", "journeys", "track"].includes(activeTab)) { void fetchBookings(); void fetchWalkIns(); }
-    if (activeTab === "book" || activeTab === "track") void fetchTrips();
+    if (["home", "book", "track"].includes(activeTab)) void fetchTrips();
   }, 15_000);
 
   const trackedReservation = selectStudentEtaBooking(
@@ -243,7 +243,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
       purpose: "Walk-in Boarding",
       routeName: intent.trip.routeName,
       journey: `${intent.boardingStopName} → ${intent.dropOffStopName}`,
-      warning: "This pass does not guarantee boarding. Standing capacity is checked when scanned.",
+      warning: "The driver checks space when scanning.",
     });
   }
 
@@ -448,7 +448,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
   const activeBookingsCount = myBookings.filter(
     (b) => b.status === "CONFIRMED"
-  ).length + myWaitlist.filter((entry) => entry.status === "WAITING").length;
+  ).length + myWalkIns.filter((i) => i.status === "PENDING" || (i.status === "REJECTED_FULL" && !i.outcomeReason) || i.journey?.status === "BOARDED").length + myWaitlist.filter((entry) => entry.status === "WAITING").length;
   const availableSeatCount = tripSeats.filter((seat) => seat.status === "AVAILABLE").length;
   const isRestricted =
     (credit?.score ?? user?.creditScore ?? productPolicy.initialCredit) <
@@ -458,11 +458,11 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
     { id: "book" as const, label: "Book Shuttle", mobileLabel: "Book", icon: Bus },
     { id: "journeys" as const, label: "My Journeys", mobileLabel: "Journeys", icon: Ticket, count: activeBookingsCount },
     { id: "track" as const, label: "Track", mobileLabel: "Track", icon: Navigation },
-    { id: "account" as const, label: "Credit & Appeals", mobileLabel: "Account", icon: UserRound },
+    { id: "account" as const, label: "Account", mobileLabel: "Account", icon: UserRound },
   ];
 
   return (
-    <div className={`student-shell ${activeTab === "home" ? "student-home-pilot-mode" : ""}`}>
+    <div className="student-shell">
       <Navbar initialUser={user} />
       <nav className="student-desktop-nav" aria-label="Student navigation">
         {studentNavigation.map(({ id, label, icon: Icon, count }) => (
@@ -483,8 +483,11 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
             currentTime={new Date(operationalNow).toISOString()}
             activeJourneyCount={activeBookingsCount}
             isRestricted={isRestricted}
-            defaultCreditScore={productPolicy.initialCredit}
-            onPlanJourney={() => setActiveTab("book")}
+            trips={trips}
+            loading={loadingTrips}
+            failed={tripsFailed}
+            onRefresh={fetchTrips}
+            onPlanJourney={(trip) => setActiveTab("book", trip)}
             onViewJourneys={() => setActiveTab("journeys")}
             onTrackShuttle={(tripId) => {
               if (tripId) setTrackedTrip({ id: tripId });
@@ -497,6 +500,9 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
         {activeTab === "book" && (
           <TripsTab
+            shortcut={shortcut}
+            loading={loadingTrips}
+            failed={tripsFailed}
             routes={routes}
             trips={trips}
             isBookingRestricted={
@@ -517,7 +523,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
             {bookingConfirmation && myBookings.some((row) => row.id === bookingConfirmation.id && row.status === "CONFIRMED" && !row.checkedInAt) && (
               <section className="booking-success" role="status">
                 <CheckCircle2 aria-hidden className="size-6" />
-                <div><p className="eyebrow">Reservation confirmed</p><h2>{bookingConfirmation.journey?.boardingStopName} → {bookingConfirmation.journey?.dropOffStopName}</h2><p>{bookingConfirmation.routeName} · Seat {bookingConfirmation.seatNumber} · Your boarding pass is available below.</p></div>
+                <div><strong>Seat {bookingConfirmation.seatNumber} confirmed</strong><p>Your boarding pass is available below.</p></div>
                 <button type="button" onClick={() => setBookingConfirmation(null)} className="btn-ghost">Dismiss</button>
               </section>
             )}
@@ -544,6 +550,9 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
         {activeTab === "track" && (
           <TrackBusTab
+            loading={loadingTrips}
+            failed={tripsFailed}
+            reservation={trackedReservation}
             key={trackedReservation?.checkedInAt ? "dropoff" : "pickup"}
             trips={trips}
             trackedTrip={trackedTrip}
@@ -624,6 +633,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
                   : "A numbered seat will be assigned for your entire journey."}
               </span>
 
+              {selectedEligibility?.canJoinWaitlist && !availableSeatCount && <p>Joining means you’ll automatically get a reservation if a seat opens. Cancel before boarding starts if your plans change.</p>}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -654,12 +664,12 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
             </div>
             <div className="walk-in-alternative">
               <p>
-                Prefer standing walk-in? This does not reserve capacity or guarantee boarding. Capacity is checked only when the driver scans the pass.
+                Standing only · No guaranteed space. The driver checks capacity at boarding.
               </p>
               <button disabled={bookingLoading || !selectedEligibility?.canCreateWalkInIntent} onClick={handleGenerateWalkInPass} className="btn-ghost text-xs shrink-0">
                 Generate Walk-in Pass
               </button>
-              {!selectedEligibility?.canCreateWalkInIntent && <small>Walk-in intent is not open for this stop at the current operational time.</small>}
+              {!selectedEligibility?.canCreateWalkInIntent && <small>Standing requests are unavailable at this stop right now.</small>}
             </div>
           </div>
         </Modal>

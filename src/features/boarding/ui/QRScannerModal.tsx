@@ -145,7 +145,7 @@ export default function QRScannerModal({
       isOpen
       onClose={onClose}
       title={mode === "BOARDING" ? "Boarding Pass Scanner" : "Exit / Alighting Scanner"}
-      description={`${mode === "BOARDING" ? "Boarding" : "Alighting"} verification is authoritative on the server.`}
+      description="Wait for confirmation before scanning the next pass."
       maxWidth="lg"
     >
       <div className={`scanner-view ${mode === "ALIGHTING" ? "alighting" : "boarding"}`}>

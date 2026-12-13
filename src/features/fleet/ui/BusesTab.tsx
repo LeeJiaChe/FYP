@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 
 import { Edit, Plus, Trash2 } from "lucide-react";
 import { formatMytTime } from "@/shared/time/operational-time";
@@ -47,8 +48,9 @@ export default function BusesTab({
 }) {
   const now = new Date(useOperationalClock());
 
-  return (
-    <div className="management-view animate-fade-in">
+  const [query,setQuery] = useState("");
+  const shown = buses.filter(row => [row.plateNumber,row.status].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  return (<div className="management-view animate-fade-in">
       <header className="management-header">
         <div>
           <p className="eyebrow">Fleet inventory</p>
@@ -61,6 +63,7 @@ export default function BusesTab({
           <Plus aria-hidden className="size-4" /> Add bus
         </button>
       </header>
+      <div className="schedule-tools"><input type="search" className="input-field" value={query} aria-label="Search buses" placeholder="Plate number or status" onChange={e=>setQuery(e.target.value)} /><span role="status">{shown.length} of {buses.length}</span></div>
       <div className="management-table-wrap">
         <table className="management-table buses-management-table">
           <thead>
@@ -77,7 +80,7 @@ export default function BusesTab({
             </tr>
           </thead>
           <tbody>
-            {buses.map((bus) => {
+            {shown.map((bus) => {
               const assignment = deriveBusOperationalAssignment(
                 trips,
                 bus.id,

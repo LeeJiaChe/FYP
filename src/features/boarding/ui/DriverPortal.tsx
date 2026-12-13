@@ -483,9 +483,7 @@ export default function DriverPortal({
       <Navbar initialUser={user} />
       <main id="main-content" className="driver-content">
         <header className="driver-trip-selector">
-          <div>
-            <h1>Driver operations</h1>
-          </div>
+          <h1 className="sr-only">Driver operations</h1>
           <section className="driver-assignment-summary" aria-live="polite">
             {operation?.state === "MULTIPLE_ACTIVE_TRIPS" ? (
               <div role="alert">
@@ -499,21 +497,16 @@ export default function DriverPortal({
                 </span>
                 <strong>{assignment.routeName}</strong>
                 <p>
-                  {assignment.lineCode} · {assignment.direction} · {assignment.busPlateNumber}
+                  {assignment.direction === "INBOUND" ? "To campus" : "From campus"} · {assignment.busPlateNumber}
                 </p>
                 <small>
-                  {formattedActivationTime
+                  {formattedActivationTime && assignment.status === "NOT_STARTED"
                     ? `${formattedActivationTime} boarding opens · `
                     : ""}
                   {formattedDepartureTime} scheduled departure
                 </small>
                 {operation?.reason === "SERVICE_UNCONFIRMED" && <p role="alert">Service is unconfirmed. Contact Admin.</p>}
                 {operation?.reason === "BUS_UNAVAILABLE" && <p role="alert">Assigned bus is unavailable or still in service. Contact Admin.</p>}
-                {isOverdueNotStarted ? (
-                  <p className="text-amber-400 font-semibold mt-1 text-xs">
-                    Scheduled departure passed — action required
-                  </p>
-                ) : null}
               </div>
             ) : (
               <div>
@@ -522,6 +515,7 @@ export default function DriverPortal({
               </div>
             )}
           </section>
+          <div className="shift-time"><time>{formatMytTime(new Date(nowMs))}</time> MYT</div>
         </header>
 
         <nav className="driver-view-nav" aria-label="Driver workspace">
@@ -592,18 +586,17 @@ export default function DriverPortal({
                     <Bus aria-hidden />
                   </span>
                   <div>
-                    <strong>{manifest.trip.routeName}</strong>
-                    <small>{manifest.trip.busPlateNumber}</small>
+                    <strong>{manifest.trip.busPlateNumber}</strong>
                   </div>
                 </div>
                 <div className="driver-mission-controls">
                   <div className="active-trip-status">
                     <span className="badge badge-blue">
-                      {manifest.trip.status.replace("_", " ")}
+                      {manifest.trip.status === "NOT_STARTED" ? "Ready to start" : manifest.trip.status === "DEPARTED" ? "In service" : manifest.trip.status.toLowerCase()}
                     </span>
                     {isOverdueNotStarted && (
                       <span className="badge badge-amber">
-                        Scheduled departure passed — action required
+                        Departure overdue · Action required
                       </span>
                     )}
                     {manifest.trip.delayMinutes > 0 && (
@@ -687,7 +680,7 @@ export default function DriverPortal({
                     <span className="driver-action-label">
                       {terminal ? "Current state" : "Next operation"}
                     </span>
-                    {waitingToDepart && earliestDeparture && <p>Earliest departure {formatMytTime(earliestDeparture)} MYT · {Math.ceil((Date.parse(earliestDeparture) - nowMs) / 1000)} s remaining.</p>}
+                    {waitingToDepart && earliestDeparture && <p className="dwell">Hold until {formatMytTime(earliestDeparture)} MYT · {Math.ceil((Date.parse(earliestDeparture) - nowMs) / 1000)} s left</p>}
                     {primaryAction() || (
                       <p>
                         This Trip is complete. No operational action is
@@ -697,6 +690,7 @@ export default function DriverPortal({
                   </div>
                   {!terminal && (
                     <div className="driver-context-actions">
+                      {manifest.currentStop && <button className="btn-secondary" onClick={() => setView("manifest")}><Users size={19} aria-hidden />Check passengers</button>}
                       {manifest.currentStop && (!isFinalStop || alightHere.length > 0) && (
                           <button
                             type="button"
@@ -743,7 +737,7 @@ export default function DriverPortal({
                         <li
                           key={stop.id}
                           className={
-                            current ? "current" : passed ? "passed" : ""
+                            current ? "current" : passed ? "passed" : stop.id === nextStop?.id ? "next" : ""
                           }
                         >
                           <span>{stop.position + 1}</span>
@@ -754,7 +748,7 @@ export default function DriverPortal({
                                 ? "Current stop"
                                 : passed
                                   ? `Departed ${formatMytTime(stop.actualDeparture ?? stop.passedAt!)}`
-                                  : `Scheduled ${formatMytTime(stop.plannedDeparture)}`}
+                                  : `${stop.id === nextStop?.id ? "Next" : "Scheduled"} · ${formatMytTime(stop.plannedDeparture)}`}
                             </small>
                           </div>
                         </li>
@@ -771,6 +765,7 @@ export default function DriverPortal({
               <header>
                 <div>
                   <h2>Passenger worklist</h2>
+                  <button className="btn-secondary" onClick={() => setView("trip")}>Back to trip</button>
                   <p>
                     {manifest.trip.routeName} · {manifest.trip.busPlateNumber}
                   </p>
@@ -778,7 +773,7 @@ export default function DriverPortal({
                 <strong>
                   {manifest.currentStop
                     ? `At ${manifest.currentStop.name}`
-                    : "Between stops"}
+                    : manifest.trip.status === "NOT_STARTED" ? "Not started" : terminal ? "Service ended" : "Between stops"}
                 </strong>
               </header>
               {[

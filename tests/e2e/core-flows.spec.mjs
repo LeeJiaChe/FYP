@@ -90,9 +90,14 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await expect(page.getByText("A numbered seat will be assigned for your entire journey.")).toBeVisible();
   await page.getByRole("button", { name: "Confirm Reservation" }).click();
 
-  await expect(page.getByText("Reserved · CONFIRMED")).toBeVisible();
+  await expect(page.getByText("Seat confirmed", { exact: true })).toBeVisible();
   const bookingArticle = page.getByRole("article").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" });
   await expect(bookingArticle).toBeVisible();
+  await bookingArticle.getByRole("button", { name: /Reserved Pass/ }).click();
+  const earlyPass = page.getByRole("dialog", { name: /Reserved Boarding Pass/ });
+  await expect(earlyPass.getByText("Boarding is closed at your stop")).toBeVisible();
+  await expect(earlyPass.getByRole("img")).toHaveCount(0);
+  await earlyPass.getByRole("button", { name: "Close dialog" }).click();
 
   const admin = await browser.newPage();
   await login(admin, "admin1@admin.tarc.edu.my", "admin1");
@@ -155,7 +160,7 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await scanner.getByRole("button", { name: "Continue scanning" }).click();
   await submitToken(walkIn.token);
   await expect(scanner.getByText("Boarding recorded", { exact: true })).toBeVisible();
-  await expect(standing.getByText("Walk-in · BOARDED")).toBeVisible({ timeout: 18_000 });
+  await expect(standing.getByText("Standing · On board")).toBeVisible({ timeout: 18_000 });
   await expect(standing.getByText(/Boarding not guaranteed/)).toHaveCount(0);
   await scanner.getByRole("button", { name: "Close dialog" }).click();
   for (const portal of [driver, admin]) {
@@ -174,7 +179,7 @@ test("student joins a deterministic full-journey waitlist through the UI", async
   await openJourney(page, "TAR UMT → PV10/PV12/PV13 corridor");
   await expect(page.getByText("No single seat is free across this complete journey.")).toBeVisible();
   await page.getByRole("button", { name: "Join Waitlist" }).click();
-  await expect(page.getByText("Waitlist · WAITING")).toBeVisible();
+  await expect(page.getByText("Waitlist · In the queue")).toBeVisible();
   await expect(page.getByRole("article").filter({ hasText: "TAR UMT → PV10/PV12/PV13 corridor" })).toBeVisible();
   await expect(page.getByText(/Queue position: #\d+ for this trip/)).toBeVisible();
 });
@@ -228,7 +233,7 @@ test("student appeal submission and admin approval complete through visible work
   await admin.getByRole("button", { name: /^Appeals\b/ }).click();
   const student = await browser.newPage();
   await login(student, "student9@student.tarc.edu.my");
-  await student.getByRole("button", { name: /Credit & Appeals/ }).click();
+  await student.getByRole("button", { name: /^Account$/ }).click();
   await expect(student.getByText(/^85\s*\/100$/)).toBeVisible();
   await student.getByRole("main").getByRole("button", { name: "Submit Appeal" }).click();
   const appealDialog = student.getByRole("dialog", { name: "Appeal penalty" });
@@ -236,7 +241,7 @@ test("student appeal submission and admin approval complete through visible work
     "Phase 9.5 deterministic browser appeal for an operational exception.",
   );
   await appealDialog.getByRole("button", { name: "Submit Appeal" }).click();
-  await expect(student.getByText("APPEALED", { exact: true })).toBeVisible();
+  await expect(student.getByText("Appealed", { exact: true })).toBeVisible();
   await student.close();
 
   await admin.getByRole("button", { name: /E2E Appeal Student/ }).click({ timeout: 22_000 });
@@ -249,9 +254,9 @@ test("student appeal submission and admin approval complete through visible work
 
   const result = await browser.newPage();
   await login(result, "student9@student.tarc.edu.my");
-  await result.getByRole("button", { name: /Credit & Appeals/ }).click();
+  await result.getByRole("button", { name: /^Account$/ }).click();
   await expect(result.getByText(/^100\s*\/100$/)).toBeVisible();
-  await expect(result.getByText("OVERTURNED", { exact: true })).toBeVisible();
+  await expect(result.getByText("Overturned", { exact: true })).toBeVisible();
   await expect(result.getByText("Approved in deterministic E2E.")).toBeVisible();
   await result.close();
 });
@@ -279,7 +284,7 @@ test("admin schedules a valid Trip and sees its generated snapshot projection", 
 test("persisted GPS remains explicitly simulated and never timetable-derived", async ({ page }) => {
   await login(page, "student1@student.tarc.edu.my");
   await page.getByRole("button", { name: "Track", exact: true }).click();
-  const select = page.getByLabel("Select Trip to Track");
+  const select = page.getByLabel("Choose a service");
   const trackTrip = select.locator("option").filter({ hasText: /Wangsa Maju Section 2 → TAR UMT.*· Live/ });
   const tripId = await trackTrip.getAttribute("value");
   expect(tripId).toBeTruthy();
@@ -294,30 +299,30 @@ test("persisted GPS remains explicitly simulated and never timetable-derived", a
 
 test("only persistent Light and Dark appearance modes remain readable", async ({ page }) => {
   await login(page, "student1@student.tarc.edu.my");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const darkColors = await page.locator("body").evaluate((body) => ({
-    background: getComputedStyle(body).backgroundColor,
-    foreground: getComputedStyle(body).color,
-  }));
-  expect(darkColors.background).not.toBe(darkColors.foreground);
-
-  await expect(page.getByRole("region", { name: "Current or next journey arrival estimate" })
-    .getByText("Schedule Estimate", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Switch to Light Mode" }).click();
-  await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const lightColors = await page.locator("body").evaluate((body) => ({
     background: getComputedStyle(body).backgroundColor,
     foreground: getComputedStyle(body).color,
   }));
   expect(lightColors.background).not.toBe(lightColors.foreground);
-  expect(lightColors.background).not.toBe(darkColors.background);
-  await expect(page.getByText(/System|Ocean|Forest|Sunset|Midnight/)).toHaveCount(0);
+
   await expect(page.getByRole("region", { name: "Current or next journey arrival estimate" })
     .getByText("Schedule Estimate", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Switch to Dark Mode" }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const darkColors = await page.locator("body").evaluate((body) => ({
+    background: getComputedStyle(body).backgroundColor,
+    foreground: getComputedStyle(body).color,
+  }));
+  expect(darkColors.background).not.toBe(darkColors.foreground);
+  expect(darkColors.background).not.toBe(lightColors.background);
+  await expect(page.getByText(/System|Ocean|Forest|Sunset|Midnight/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Current or next journey arrival estimate" })
+    .getByText("Schedule Estimate", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Switch to Light Mode" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("region", { name: "Current or next journey arrival estimate" })
     .getByText("Schedule Estimate", { exact: true }).first()).toBeVisible();
 });

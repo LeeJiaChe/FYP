@@ -96,6 +96,7 @@ export function StudentBookingEtaCard({
     ? minutesUntil(eta.estimatedArrival, displayNowMs)
     : eta.minutesAway;
 
+  const source = etaSourceDisclosure(eta.source, eta.locationSource, eta.fallbackReason);
   return (
     <div className="student-eta-box">
       <div className="student-eta-heading">
@@ -110,10 +111,10 @@ export function StudentBookingEtaCard({
         {eta.estimatedArrival && <span>Expected {formatShuttleTime(eta.estimatedArrival)}</span>}
       </div>
 
-      <div className="student-eta-source">
-        <span>{etaSourceDisclosure(eta.source, eta.locationSource, eta.fallbackReason)}</span>
+      {source !== "Schedule estimate" && <div className="student-eta-source">
+        <span>{source}</span>
         <GoogleMapsAttribution source={eta.source} />
-      </div>
+      </div>}
     </div>
   );
 }

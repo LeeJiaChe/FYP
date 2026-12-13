@@ -79,7 +79,7 @@ export function StudentsTab() {
   }
 
   return <section className="student-admin" aria-labelledby="student-admin-heading">
-    <header><h1 id="student-admin-heading">Students</h1><p>Review reservations, account status and passenger credit.</p></header>
+    <header><h1 className="section-title" id="student-admin-heading">Students</h1><p>Review reservations, account status and passenger credit.</p></header>
     <div className="student-admin-layout">
       <section className="student-admin-directory" aria-label="Student directory">
         <form onSubmit={(event) => { event.preventDefault(); if (query !== search.trim() || page !== 1) setResult(null); setQuery(search.trim()); setPage(1); }}>

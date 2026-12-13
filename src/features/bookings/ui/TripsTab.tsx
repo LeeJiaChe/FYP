@@ -1,12 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Bus, CalendarDays, Clock, MapPin, RefreshCw, Ticket } from "lucide-react";
-import ConnectedRouteLine from "./ConnectedRouteLine";
+import {
+  ArrowDownUp,
+  BusFront,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  MapPin,
+  RefreshCw,
+  Ticket,
+} from "lucide-react";
+import type { TripListItem } from "@/features/trips/public";
 import { formatMytDate, formatMytTime, toMytServiceDateKey } from "@/shared/time/operational-time";
 import { useOperationalClock } from "@/shared/ui/useOperationalClock";
 
 interface TripsTabProps {
+  shortcut?: TripListItem;
+  failed: boolean;
+  loading: boolean;
   routes: any[];
   trips: any[];
   isBookingRestricted?: boolean;
@@ -24,25 +36,33 @@ function readableDate(value: string) {
 }
 
 export function eligibilityMessage(reason?: string, opensAt?: string) {
-  if (reason === "BOOKING_NOT_OPEN") return opensAt ? `Booking opens ${formatMytDate(opensAt)} at ${formatMytTime(opensAt)} MYT.` : "Booking has not opened yet.";
+  if (reason === "BOOKING_NOT_OPEN")
+    return opensAt
+      ? `Booking opens ${formatMytDate(opensAt)} at ${formatMytTime(opensAt)} MYT.`
+      : "Booking has not opened yet.";
   if (reason === "SERVICE_UNCONFIRMED") return "Service is awaiting operational confirmation.";
   if (reason === "BOOKING_CLOSED") return "Booking closed when boarding began at this stop.";
   if (reason === "TRIP_CANCELLED") return "This Trip was cancelled.";
   if (reason === "TRIP_COMPLETED") return "This Trip has completed.";
   if (reason === "CREDIT_RESTRICTED") return "Reservation is restricted by your passenger credit standing.";
-  return "Seat availability can be checked for this journey.";
+  if (reason === "FULL") return "All seats taken. You can check waitlist options.";
+  return "Check availability for this journey.";
 }
 
 export default function TripsTab({
+  shortcut,
+  loading,
+  failed,
+  onTrackTrip,
   routes,
   trips,
   isBookingRestricted,
   onRefresh,
   onOpenSeatModal,
 }: TripsTabProps) {
-  const [fromStop, setFromStop] = useState("");
-  const [toStop, setToStop] = useState("");
-  const [travelDate, setTravelDate] = useState("");
+  const [fromStop, setFromStop] = useState(shortcut?.tripStops?.[0]?.stopName ?? "");
+  const [toStop, setToStop] = useState(shortcut?.tripStops?.at(-1)?.stopName ?? "");
+  const [travelDate, setTravelDate] = useState(shortcut ? dateKey(shortcut.departureTime) : "");
   const departureSectionRef = useRef<HTMLElement>(null);
   const nowMs = useOperationalClock();
   const refreshedOpeningRef = useRef<string | null>(null);
@@ -70,22 +90,29 @@ export default function TripsTab({
       const boardingIndex = trip.tripStops?.findIndex((stop: any) => stop.stopName === fromStop) ?? -1;
       const dropOffIndex = trip.tripStops?.findIndex((stop: any) => stop.stopName === toStop) ?? -1;
       if (boardingIndex < 0 || dropOffIndex <= boardingIndex) return [];
-      return [{
-        ...trip,
-        boardingStop: trip.tripStops[boardingIndex],
-        dropOffStop: trip.tripStops[dropOffIndex],
-      }];
+      return [
+        {
+          ...trip,
+          boardingStop: trip.tripStops[boardingIndex],
+          dropOffStop: trip.tripStops[dropOffIndex],
+        },
+      ];
     });
   }, [fromStop, toStop, trips]);
 
   const availableDates = useMemo(
-    () => Array.from(new Set(matchingTrips.map((trip) => dateKey(trip.boardingStop.plannedDeparture)))).sort(),
+    () =>
+      Array.from(new Set(matchingTrips.map((trip) => dateKey(trip.boardingStop.plannedDeparture)))).sort(),
     [matchingTrips],
   );
 
   const departures = matchingTrips
     .filter((trip) => !travelDate || dateKey(trip.boardingStop.plannedDeparture) === travelDate)
-    .sort((a, b) => new Date(a.boardingStop?.plannedDeparture ?? a.departureTime).getTime() - new Date(b.boardingStop?.plannedDeparture ?? b.departureTime).getTime());
+    .sort(
+      (a, b) =>
+        new Date(a.boardingStop?.plannedDeparture ?? a.departureTime).getTime() -
+        new Date(b.boardingStop?.plannedDeparture ?? b.departureTime).getTime(),
+    );
 
   useEffect(() => {
     const opening = departures.find(
@@ -98,12 +125,6 @@ export default function TripsTab({
     refreshedOpeningRef.current = opening.id;
     onRefresh();
   }, [departures, nowMs, onRefresh]);
-
-  const selectedRoute = routes.find((route) => {
-    const fromIndex = route.stops?.indexOf(fromStop) ?? -1;
-    const toIndex = route.stops?.indexOf(toStop) ?? -1;
-    return fromIndex >= 0 && toIndex > fromIndex;
-  });
 
   function chooseFrom(value: string) {
     setFromStop(value);
@@ -127,103 +148,188 @@ export default function TripsTab({
     });
   }
 
+  const reverse =
+    fromStop &&
+    toStop &&
+    routes.some((r) => r.stops?.includes(toStop) && r.stops.indexOf(fromStop) > r.stops.indexOf(toStop));
+  const choices = fromStop ? destinationStops : allStops;
+  const today = dateKey(new Date(nowMs));
+
   return (
-    <div className="journey-planner">
-      <header className="planner-header">
-        <div>
-          <h1 className="section-title">Book your shuttle</h1>
-          <p className="section-subtitle">Choose where you are boarding, where you are going, then select a departure.</p>
-        </div>
-        <button type="button" onClick={onRefresh} className="btn-ghost"><RefreshCw aria-hidden className="size-4" /> Refresh departures</button>
+    <div className="plan">
+      <header>
+        <h1 className="section-title">Book a shuttle</h1>
+        <button aria-label="Refresh departures" onClick={onRefresh}>
+          <RefreshCw size={19} aria-hidden />
+        </button>
       </header>
-
       {isBookingRestricted && (
-        <div className="planner-restriction" role="alert">Reservations are currently restricted by your passenger credit standing. You can still review scheduled departures.</div>
+        <p role="alert">Your credit restricts reservations. You can still browse departures.</p>
       )}
-
-      <div className="planner-workspace">
-        <div className="planner-route-rail" aria-hidden="true">
-          <span className={fromStop ? "selected" : ""}>{fromStop || "From"}</span>
-          <i className={fromStop && toStop ? "selected" : ""} />
-          <span className={toStop ? "selected" : ""}>{toStop || "To"}</span>
-          <i className={toStop && travelDate ? "selected" : ""} />
-          <span className={travelDate ? "selected" : ""}>{travelDate ? readableDate(travelDate) : "Date"}</span>
-        </div>
-        <div className="planner-canvas-grid">
-        <div className="planner-primary-flow">
-        <section className="planner-decisions" aria-label="Journey details">
-          <div className={`planner-step ${fromStop ? "completed" : "active"}`}>
-            <span className="step-number">1</span>
-            <label htmlFor="planner-from"><span>From</span><strong>Where will you board?</strong></label>
-            <select id="planner-from" className="input-field" value={fromStop} onChange={(event) => chooseFrom(event.target.value)}>
-              <option value="">Select boarding stop</option>
-              {allStops.map((stop) => <option key={stop}>{stop}</option>)}
-            </select>
+      <div className="plan-columns">
+        <section className="itinerary" aria-label="Journey details">
+          <div className="endpoints">
+            <label>
+              <span>From</span>
+              {fromStop && (
+                <strong aria-hidden>
+                  {fromStop}
+                  <ChevronDown size={16} />
+                </strong>
+              )}
+              <select aria-label="From" value={fromStop} onChange={(e) => chooseFrom(e.target.value)}>
+                <option value="">Boarding stop</option>
+                {allStops.map((stop) => (
+                  <option key={stop}>{stop}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>To</span>
+              {toStop && (
+                <strong aria-hidden>
+                  {toStop}
+                  <ChevronDown size={16} />
+                </strong>
+              )}
+              <select
+                aria-label="Where are you going?"
+                disabled={!fromStop}
+                value={toStop}
+                onChange={(e) => chooseTo(e.target.value)}
+              >
+                <option value="">Destination</option>
+                {destinationStops.map((stop) => (
+                  <option key={stop}>{stop}</option>
+                ))}
+              </select>
+            </label>
+            {reverse && (
+              <button
+                aria-label="Swap stops"
+                onClick={() => {
+                  setFromStop(toStop);
+                  chooseTo(fromStop);
+                }}
+              >
+                <ArrowDownUp size={19} aria-hidden />
+              </button>
+            )}
           </div>
-
-          <div className={`planner-step ${toStop ? "completed" : fromStop ? "active" : "locked"}`}>
-            <span className="step-number">2</span>
-            <label htmlFor="planner-to"><span>To</span><strong>Where are you going?</strong></label>
-            <select id="planner-to" className="input-field" value={toStop} disabled={!fromStop} onChange={(event) => chooseTo(event.target.value)}>
-              <option value="">Select destination</option>
-              {destinationStops.map((stop) => <option key={stop}>{stop}</option>)}
-            </select>
-          </div>
-
-          <div className={`planner-step ${travelDate ? "completed" : toStop ? "active" : "locked"}`}>
-            <span className="step-number">3</span>
-            <label htmlFor="planner-date"><span>Date</span><strong>When will you travel?</strong></label>
-            <select id="planner-date" className="input-field" value={travelDate} disabled={!toStop} onChange={(event) => chooseDate(event.target.value)}>
-              <option value="">Select travel date</option>
-              {availableDates.map((date) => <option key={date} value={date}>{readableDate(date)}</option>)}
-            </select>
-          </div>
+          {toStop && (
+            <>
+              <label className="travel-day">
+                <CalendarDays size={19} aria-hidden />
+                Date
+                <select value={travelDate} onChange={(e) => chooseDate(e.target.value)}>
+                  <option value="">Choose a day</option>
+                  {availableDates.map((d) => (
+                    <option key={d} value={d}>
+                      {readableDate(d)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="directions">
+                {availableDates.slice(0, 3).map((d) => (
+                  <button key={d} aria-pressed={travelDate === d} onClick={() => chooseDate(d)}>
+                    {d === today
+                      ? "Today"
+                      : formatMytDate(d + "T00:00:00+08:00", { weekday: "short", day: "numeric" })}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </section>
-
-        <section ref={departureSectionRef} className="departure-section" aria-labelledby="departure-heading">
-          <div className="departure-heading">
-            <div><h2 id="departure-heading">Choose a departure</h2></div>
-            {travelDate && <span><CalendarDays aria-hidden className="size-4" /> {readableDate(travelDate)}</span>}
-          </div>
-
-          {!travelDate ? (
-            <div className="departure-empty"><Clock aria-hidden className="size-6" /><p>Complete From, To and Date to see departures.</p></div>
-          ) : departures.length === 0 ? (
-            <div className="departure-empty"><CalendarDays aria-hidden className="size-6" /><p>No departures are scheduled for this journey on the selected date.</p></div>
+        <section ref={departureSectionRef} className="route-results">
+          {failed && <p role="alert">Couldn’t update departures. Refresh to try again.</p>}
+          {!toStop ? (
+            <>
+              <h2>{fromStop ? "Choose a destination" : "Where will you board?"}</h2>
+              <div className="stop-choices">
+                {choices.map((stop) => (
+                  <button key={stop} onClick={() => (fromStop ? chooseTo(stop) : chooseFrom(stop))}>
+                    <MapPin size={18} aria-hidden />
+                    {stop}
+                    <ChevronRight aria-hidden size={17} />
+                  </button>
+                ))}
+                {!choices.length && (
+                  <p role="status">
+                    {loading
+                      ? "Loading stops…"
+                      : fromStop
+                        ? "No onward stops. Try another boarding stop."
+                        : "No boarding stops available."}
+                  </p>
+                )}
+              </div>
+            </>
           ) : (
-            <div className="departure-list">
+            <>
+              <h2>{travelDate ? "Choose a departure" : "Available departures"}</h2>
+              {!departures.length && !failed && (
+                <p className="quiet-state" role="status">
+                  {loading
+                    ? "Checking departures…"
+                    : "No services scheduled for these stops. Try another destination."}
+                </p>
+              )}
               {departures.map((trip) => {
-                const boardingTime = new Date(trip.boardingStop?.plannedDeparture ?? trip.departureTime);
-                const eligibility = trip.boardingStop?.bookingEligibility;
-                const canCheckSeats = Boolean((eligibility?.canReserve && !isBookingRestricted) || eligibility?.canJoinWaitlist || eligibility?.canCreateWalkInIntent);
+                const start = new Date(trip.boardingStop.plannedDeparture);
+                const end = new Date(trip.dropOffStop.plannedArrival);
+                const eligibility = trip.boardingStop.bookingEligibility;
+                const available =
+                  (eligibility?.canReserve && !isBookingRestricted) ||
+                  eligibility?.canJoinWaitlist ||
+                  eligibility?.canCreateWalkInIntent;
                 return (
-                  <article key={trip.id} className="departure-row">
-                    <div className="departure-time-block"><span>Departure</span><time className="departure-time" dateTime={boardingTime.toISOString()}>{formatMytTime(boardingTime)}</time></div>
-                    <div className="departure-route"><strong>{trip.routeName}</strong><span>{fromStop} → {toStop}</span></div>
-                    <div className="departure-meta"><span className="badge badge-blue">{trip.status.replaceAll("_", " ")}</span><span>Bus {trip.busPlateNumber}</span>{trip.expectedDelayMinutes ? <span className="badge badge-amber">Expected +{trip.expectedDelayMinutes} min</span> : null}<small>{eligibilityMessage(eligibility?.reason, eligibility?.opensAt)}</small></div>
-                    <button type="button" disabled={!canCheckSeats} aria-describedby={`eligibility-${trip.id}`} onClick={() => onOpenSeatModal(trip.id, trip.boardingStop.id, trip.dropOffStop.id)} className="btn-secondary departure-seat-action"><Ticket aria-hidden className="size-4" /> {canCheckSeats ? "Review journey" : "Unavailable"}</button>
-                    <span id={`eligibility-${trip.id}`} className="sr-only">{eligibilityMessage(eligibility?.reason, eligibility?.opensAt)}</span>
+                  <article className="departure" key={trip.id}>
+                    {!travelDate && <p>{readableDate(dateKey(start))}</p>}
+                    <div>
+                      <time dateTime={start.toISOString()}>{formatMytTime(start)}</time>
+                      <span>{Math.round((+end - +start) / 60000)} min</span>
+                      <strong>
+                        {formatMytTime(end)}
+                        {dateKey(start) !== dateKey(end) && " +1d"}
+                      </strong>
+                    </div>
+                    <p>{trip.routeName}</p>
+                    <p>
+                      <BusFront size={16} aria-hidden />
+                      {trip.busPlateNumber} ·{" "}
+                      {trip.status === "NOT_STARTED"
+                        ? "Scheduled"
+                        : trip.status === "DEPARTED"
+                          ? "In service"
+                          : trip.status.toLowerCase()}
+                    </p>
+                    {!!trip.expectedDelayMinutes && <b>Expected delay · {trip.expectedDelayMinutes} min</b>}
+                    {eligibility?.reason !== "AVAILABLE" && (
+                      <p>{eligibilityMessage(eligibility?.reason, eligibility?.opensAt)}</p>
+                    )}
+                    <footer>
+                      <button
+                        className="btn-primary"
+                        disabled={!available}
+                        onClick={() => onOpenSeatModal(trip.id, trip.boardingStop.id, trip.dropOffStop.id)}
+                      >
+                        <Ticket size={18} aria-hidden />
+                        {available ? "Review journey" : "Unavailable"}
+                      </button>
+                      {["BOARDING", "DEPARTED"].includes(trip.status) && (
+                        <button className="btn-secondary" onClick={() => onTrackTrip(trip)}>
+                          Track bus
+                        </button>
+                      )}
+                    </footer>
                   </article>
                 );
               })}
-            </div>
+            </>
           )}
         </section>
-        </div>
-
-        <aside className="planner-summary" aria-label="Selected journey summary">
-          <p className="eyebrow">Your journey</p>
-          {fromStop && toStop ? (
-            <>
-              <div className="summary-route"><MapPin aria-hidden className="size-5" /><div><strong>{fromStop}</strong><ArrowRight aria-hidden className="size-4" /><strong>{toStop}</strong></div></div>
-              {selectedRoute && <div className="summary-topology"><span>{selectedRoute.name}</span><ConnectedRouteLine stops={selectedRoute.stops || []} fromStop={fromStop} toStop={toStop} /></div>}
-              <p className="summary-note">Seat availability is checked for your complete From → To journey after you choose a departure.</p>
-            </>
-          ) : (
-            <div className="planner-empty"><Bus aria-hidden className="size-7" /><p>Your route summary will appear as you choose stops.</p></div>
-          )}
-        </aside>
-        </div>
       </div>
     </div>
   );

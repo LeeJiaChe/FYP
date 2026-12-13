@@ -6,11 +6,10 @@ import Link from "next/link";
 import {
   AlertTriangle,
   Bell,
-  Bus,
+  BusFront,
   CheckCircle2,
   ChevronDown,
-  CreditCard,
-  Gift,
+  MessageSquare,
   Info,
   LogOut,
   Moon,
@@ -19,8 +18,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useTheme } from "@/lib/theme";
-import { productPolicy } from "@/shared/config/policies";
-import { formatMytTime } from "@/shared/time/operational-time";
+import { formatMytDate, formatMytTime } from "@/shared/time/operational-time";
 
 interface User {
   id: string;
@@ -125,35 +123,27 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
   function notificationIcon(type: string) {
     if (type.includes("CONFIRMED") || type.includes("PROMOTED")) return <CheckCircle2 aria-hidden className="size-4 text-emerald-600" />;
     if (type.includes("PENALTY") || type.includes("NO_SHOW") || type.includes("CANCELLED")) return <AlertTriangle aria-hidden className="size-4 text-red-600" />;
-    if (type.includes("APPEAL")) return <Gift aria-hidden className="size-4 text-amber-600" />;
+    if (type.includes("APPEAL")) return <MessageSquare aria-hidden className="size-4 text-amber-600" />;
     return <Info aria-hidden className="size-4 text-blue-600" />;
   }
 
   const homeHref = user?.role === "ADMIN" ? "/admin" : user?.role === "DRIVER" ? "/driver" : user ? "/student" : "/";
-  const score = user?.creditScore ?? productPolicy.initialCredit;
-  const restricted = score < productPolicy.bookingRestrictionBelowCredit;
+
 
   return (
     <header className="nav-glass sticky top-0 z-50">
       <div className="nav-inner mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link href={homeHref} className="nav-brand group flex min-w-0 items-center gap-3" aria-label="Campus Shuttle home">
           <span className="nav-brand-mark grid size-9 shrink-0 place-items-center rounded-[9px] bg-[var(--institutional)] text-white">
-            <Bus aria-hidden className="size-5" strokeWidth={1.8} />
+            <BusFront aria-hidden className="size-5" strokeWidth={1.8} />
           </span>
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-semibold tracking-[-0.01em] text-[var(--text)] sm:text-base">Campus Shuttle</span>
-            <span className="hidden text-[0.68rem] font-medium text-[var(--text-muted)] sm:block">Campus transport operations</span>
+            <span className="hidden text-[0.68rem] font-medium text-[var(--text-muted)] sm:block">{user?.role === "ADMIN" ? "Operations" : user?.role === "DRIVER" ? "Driver" : null}</span>
           </span>
         </Link>
 
         <div className="nav-utilities flex items-center gap-1.5 sm:gap-2">
-          {user?.role === "STUDENT" && (
-            <span className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium tabular-nums sm:flex ${restricted ? "border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" : "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"}`}>
-              <CreditCard aria-hidden className="size-3.5" /> {score} credit
-              {restricted && <span>Restricted</span>}
-            </span>
-          )}
-
           <button
             type="button"
             onClick={toggleTheme}
@@ -183,7 +173,7 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
                     <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
                       <div>
                         <h2 className="text-sm font-bold">Notifications</h2>
-                        <p className="text-xs text-[var(--text-muted)]">{unreadCount ? `${unreadCount} unread` : "You are up to date"}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{unreadCount ? `${unreadCount} unread` : "Inbox"}</p>
                       </div>
                       <div className="flex items-center gap-1">
                         {unreadCount > 0 && <button type="button" onClick={markAllRead} className="px-2 py-2 text-xs font-semibold text-[var(--brand)]">Mark all read</button>}
@@ -193,16 +183,16 @@ export default function Navbar({ initialUser }: { initialUser?: User | null }) {
                     <div className="max-h-[22rem] overflow-y-auto p-2">
                       {inboxFailed && <p role="alert" className="px-3 py-2 text-xs">Inbox unavailable. Try refreshing.</p>}
                       {notifications.length === 0 && !inboxFailed ? (
-                        <p className="px-4 py-10 text-center text-sm text-[var(--text-muted)]">No notifications yet.</p>
+                        <p className="px-4 py-10 text-center text-sm text-[var(--text-muted)]">No notifications yet. Journey updates and service alerts will appear here.</p>
                       ) : notifications.map((item) => (
-                        <button key={item.id} type="button" onClick={() => void openNotification(item)} className={`flex w-full gap-3 rounded-[10px] px-3 py-3 text-left transition-colors hover:bg-[var(--surface-subtle)] ${item.isRead ? "" : "bg-[var(--brand-subtle)]"}`}>
+                        <button key={item.id} data-unread={!item.isRead} type="button" onClick={() => void openNotification(item)} className={`flex w-full gap-3 rounded-[10px] px-3 py-3 text-left transition-colors hover:bg-[var(--surface-subtle)] ${item.isRead ? "" : "bg-[var(--brand-subtle)]"}`}>
                           <span className="mt-0.5">{notificationIcon(item.type)}</span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-start justify-between gap-3">
-                              <span className="text-[0.68rem] font-medium text-[var(--text-secondary)]">{item.type.replace(/_/g, " ").toLowerCase()}</span>
-                              <time className="shrink-0 text-[0.68rem] text-[var(--text-muted)]">{formatMytTime(item.createdAt)} MYT</time>
+                              <span className="text-[0.68rem] font-medium text-[var(--text-secondary)]">{!item.isRead && <span className="sr-only">Unread </span>}{item.type.replace(/_/g, " ").toLowerCase()}</span>
+                              <time className="shrink-0 text-[0.68rem] text-[var(--text-muted)]">{formatMytDate(item.createdAt, {day:"numeric", month:"short"})} · {formatMytTime(item.createdAt)}</time>
                             </span>
-                            <span className="mt-1 block text-xs leading-relaxed text-[var(--text-secondary)]">{item.message}</span>
+                            <span className="mt-1 block text-xs leading-relaxed text-[var(--text-secondary)]">{item.message}</span>{item.contextPath && <small>View details →</small>}
                           </span>
                         </button>
                       ))}

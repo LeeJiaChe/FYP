@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { CalendarClock, Plus, XCircle } from "lucide-react";
 import { formatMytDate, formatMytTime } from "@/shared/time/operational-time";
 
 export default function TripsTab({
+  initialReviewOnly = false,
+  blocks = [],
   isDriverPortal = false,
   trips,
   onOpenModal,
@@ -14,6 +17,8 @@ export default function TripsTab({
   onConfirmService,
   onCorrectArrival,
 }: {
+  initialReviewOnly?: boolean;
+  blocks?: { id: string; code: string; busPlateNumber: string }[];
   isDriverPortal?: boolean;
   trips: any[];
   onOpenModal?: (() => void) | null;
@@ -24,7 +29,20 @@ export default function TripsTab({
   onConfirmService?: (trip: any) => void;
   onCancelTrip?: ((trip: any) => void) | null;
 }) {
-  const grouped = trips.reduce<Record<string, any[]>>((result, trip) => {
+  const [scope, setScope] = useState(initialReviewOnly ? "Review" : "All");
+  const [query, setQuery] = useState("");
+  const shown = trips.filter((trip) => {
+    const match = [trip.routeName, trip.driverName, trip.busPlateNumber, trip.blockCode]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
+    if (!match) return false;
+    if (scope === "Review") return ["SERVICE_UNCONFIRMED", "AWAITING_STAFFING"].includes(trip.serviceState);
+    if (scope === "Active") return ["BOARDING", "DEPARTED"].includes(trip.status);
+    if (scope === "Scheduled") return trip.status === "NOT_STARTED";
+    return true;
+  });
+  const grouped = shown.reduce<Record<string, any[]>>((result, trip) => {
     const key = formatMytDate(trip.departureTime, {
       weekday: "long",
       day: "numeric",
@@ -40,14 +58,14 @@ export default function TripsTab({
           <p className="eyebrow">Scheduling</p>
           <h1 className="section-title">Timetable</h1>
           <p className="section-subtitle">
-            {trips.length} scheduled Trips with route snapshots and assignments.
+            {shown.length} of {trips.length} services · Malaysia time
           </p>
         </div>
         {!isDriverPortal && (
           <div className="row-actions">
             {onCreateBlock && (
               <button onClick={onCreateBlock} className="btn-secondary">
-                <Plus aria-hidden className="size-4" /> Create ServiceBlock
+                <Plus aria-hidden className="size-4" /> Create service block
               </button>
             )}
             {onOpenModal && (
@@ -63,38 +81,70 @@ export default function TripsTab({
           </div>
         )}
       </header>
+      <div className="schedule-tools">
+        <input
+          className="input-field"
+          type="search"
+          aria-label="Search schedule"
+          placeholder="Route, bus, driver or block"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {(isDriverPortal ? ["All", "Active", "Scheduled"] : ["All", "Active", "Scheduled", "Review"]).map(
+          (name) => (
+            <button key={name} aria-pressed={scope === name} onClick={() => setScope(name)}>
+              {name}
+            </button>
+          ),
+        )}
+      </div>
+      {!!blocks.length && (
+        <details className="schedule-blocks">
+          <summary>Service blocks ({blocks.length})</summary>
+          {blocks.map((block) => (
+            <button
+              key={block.id}
+              className="btn-ghost"
+              onClick={() => {
+                setQuery(block.code);
+                setScope("All");
+              }}
+            >
+              {block.code} · {block.busPlateNumber}
+            </button>
+          ))}
+        </details>
+      )}
+      {!shown.length && <p role="status">No services match this view.</p>}
       <div className="timetable-days">
         {Object.entries(grouped).map(([date, dateTrips]) => (
           <section key={date}>
             <h2>{date}</h2>
             <div>
               {dateTrips
-                .sort(
-                  (a, b) =>
-                    new Date(a.departureTime).getTime() -
-                    new Date(b.departureTime).getTime(),
-                )
+                .sort((a, b) => new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime())
                 .map((trip) => (
                   <article key={trip.id}>
-                    <time>
-                      {formatMytTime(trip.departureTime)}
-                    </time>
+                    <time>{formatMytTime(trip.departureTime)}</time>
                     <div className="timetable-route">
                       <strong>{trip.routeName}</strong>
                       <span>
                         {trip.busPlateNumber} {!isDriverPortal && "· "}
-                        {!isDriverPortal &&
-                          (trip.driverName || "Unassigned driver")}
+                        {!isDriverPortal && (trip.driverName || "Unassigned driver")}
                       </span>
                       {trip.blockCode && (
                         <>
                           <small>
                             {trip.blockCode} · Seq {trip.blockSequence}
-                            {trip.continuityFromPrevious?.status && trip.continuityFromPrevious.status !== "CONTINUOUS_OK"
+                            {trip.continuityFromPrevious?.status &&
+                            trip.continuityFromPrevious.status !== "CONTINUOUS_OK"
                               ? ` · ${trip.continuityFromPrevious.status.replaceAll("_", " ")}`
                               : ""}
                           </small>
-                          {trip.continuityFromPrevious?.status !== "CONTINUOUS_OK" && trip.continuityFromPrevious?.message && <small className="text-amber-400">{trip.continuityFromPrevious.message}</small>}
+                          {trip.continuityFromPrevious?.status !== "CONTINUOUS_OK" &&
+                            trip.continuityFromPrevious?.message && (
+                              <small className="text-amber-400">{trip.continuityFromPrevious.message}</small>
+                            )}
                         </>
                       )}
                       {trip.busTransitionFromPrevious?.status !== "CONTINUOUS_OK" &&
@@ -106,8 +156,7 @@ export default function TripsTab({
                     </div>
                     <div className="timetable-load">
                       <span>
-                        {trip.seatedCapacity} seated + {trip.standingCapacity}{" "}
-                        standing
+                        {trip.seatedCapacity} seated + {trip.standingCapacity} standing
                       </span>
                       <small>
                         Reserved {trip.stats?.confirmedReserved ?? 0} · Boarded{" "}
@@ -118,37 +167,59 @@ export default function TripsTab({
                     <span
                       className={`badge ${trip.status === "CANCELLED" ? "badge-red" : trip.status === "ARRIVED" ? "badge-green" : "badge-blue"}`}
                     >
-                      {trip.interruptedAt ? "Interrupted" : trip.serviceState === "SERVICE_UNCONFIRMED" ? "Unconfirmed" : trip.serviceState === "AWAITING_STAFFING" ? "Awaiting staffing" : trip.status}
+                      {trip.interruptedAt
+                        ? "Interrupted"
+                        : trip.serviceState === "SERVICE_UNCONFIRMED"
+                          ? "Unconfirmed"
+                          : trip.serviceState === "AWAITING_STAFFING"
+                            ? "Awaiting staffing"
+                            : trip.status === "NOT_STARTED"
+                              ? "Scheduled"
+                              : trip.status.toLowerCase()}
                       {trip.delayMinutes ? ` · expected +${trip.delayMinutes} min` : ""}
                     </span>
                     <div className="row-actions">
-                      {trip.status === "DEPARTED" && onCorrectArrival && trip.tripStops?.filter(
-                        (stop: { position: number; actualArrival?: string; actualDeparture?: string; passedAt?: string }) => stop.position > 0 && stop.actualArrival && !stop.actualDeparture && !stop.passedAt,
-                      ).slice(-1).map((stop: { id: string; stopName: string; actualArrival: string }) => (
-                        <button key={stop.id} type="button" className="btn-ghost" onClick={() => onCorrectArrival(trip.id, stop)}>Correct arrival</button>
-                      ))}
+                      {trip.status === "DEPARTED" &&
+                        onCorrectArrival &&
+                        trip.tripStops
+                          ?.filter(
+                            (stop: {
+                              position: number;
+                              actualArrival?: string;
+                              actualDeparture?: string;
+                              passedAt?: string;
+                            }) =>
+                              stop.position > 0 &&
+                              stop.actualArrival &&
+                              !stop.actualDeparture &&
+                              !stop.passedAt,
+                          )
+                          .slice(-1)
+                          .map((stop: { id: string; stopName: string; actualArrival: string }) => (
+                            <button
+                              key={stop.id}
+                              type="button"
+                              className="btn-ghost"
+                              onClick={() => onCorrectArrival(trip.id, stop)}
+                            >
+                              Correct arrival
+                            </button>
+                          ))}
                       {trip.serviceState === "SERVICE_UNCONFIRMED" && onConfirmService && (
-                        <button className="btn-ghost" onClick={() => onConfirmService(trip)}>Confirm service</button>
-                      )}
-                      {trip.status === "NOT_STARTED" && !isDriverPortal && onEditTrip && (
-                        <button
-                          onClick={() => onEditTrip(trip)}
-                          className="btn-ghost"
-                        >
-                          <CalendarClock aria-hidden className="size-3.5" />{" "}
-                          Reschedule
+                        <button className="btn-ghost" onClick={() => onConfirmService(trip)}>
+                          Confirm service
                         </button>
                       )}
-                      {!["ARRIVED", "CANCELLED"].includes(trip.status) &&
-                        !isDriverPortal &&
-                        onCancelTrip && (
-                          <button
-                            onClick={() => onCancelTrip(trip)}
-                            className="btn-ghost danger"
-                          >
-                            <XCircle aria-hidden className="size-3.5" /> Cancel
-                          </button>
-                        )}
+                      {trip.status === "NOT_STARTED" && !isDriverPortal && onEditTrip && (
+                        <button onClick={() => onEditTrip(trip)} className="btn-ghost">
+                          <CalendarClock aria-hidden className="size-3.5" /> Reschedule
+                        </button>
+                      )}
+                      {!["ARRIVED", "CANCELLED"].includes(trip.status) && !isDriverPortal && onCancelTrip && (
+                        <button onClick={() => onCancelTrip(trip)} className="btn-ghost danger">
+                          <XCircle aria-hidden className="size-3.5" /> Cancel
+                        </button>
+                      )}
                     </div>
                   </article>
                 ))}

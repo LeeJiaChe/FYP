@@ -101,6 +101,10 @@ test("student mobile chrome is invariant and tab changes reset the internal scro
   await page.getByLabel("From").selectOption({ label: stops[0] });
   await page.getByRole("combobox", { name: /Where are you going/ }).selectOption({ label: stops.at(-1) });
   await page.getByLabel("Date").selectOption({ index: 1 });
+  await expect(page.locator(".route-results .departure").first()).toBeInViewport();
+  // A single departure can fit in full. Exercise scroll reset with the complete stop list.
+  await page.getByLabel("From", { exact: true }).selectOption({ index: 0 });
+  await scrollViewport.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
   await expect.poll(() => scrollViewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect(await chromeGeometry()).toEqual(initialChrome);
 
@@ -170,3 +174,44 @@ for (const role of ["admin", "driver"]) {
     }
   });
 }
+
+test("Home departure shortcuts prefill the real journey and support changing direction", async ({ page, baseURL }) => {
+  const response = await page.request.post("/api/auth/login", {
+    headers: { origin: baseURL },
+    data: { emailOrStudentId: "student6@student.tarc.edu.my", password: "password123" },
+  });
+  expect(response.ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/student");
+  await page.getByRole("button", { name: "From campus", exact: true }).click();
+  const first = page.locator(".service-list button").first();
+  await expect(first).toBeVisible();
+  const destination = await first.locator("strong").innerText();
+  const time = await first.locator("time").getAttribute("datetime");
+  await first.click();
+  await expect(page.getByLabel("From", { exact: true })).toHaveValue("TAR UMT Gate 7 / East Campus");
+  await expect(page.getByLabel("Where are you going?")).toHaveValue(destination);
+  await expect(page.locator('article time[datetime="' + new Date(time).toISOString() + '"]')).toBeVisible();
+  await page.getByRole("button", { name: "Swap stops" }).click();
+  await expect(page.getByLabel("From", { exact: true })).toHaveValue(destination);
+  await expect(page.getByLabel("Where are you going?")).toHaveValue("TAR UMT Gate 7 / East Campus");
+});
+
+test("a successful empty catalogue is distinct from a failed refresh", async ({page,baseURL}) => {
+  const login = await page.request.post("/api/auth/login", {
+    headers: { origin: baseURL },
+    data: { emailOrStudentId: "student6@student.tarc.edu.my", password: "password123" },
+  });
+  expect(login.ok()).toBe(true);
+  let failed = false;
+  await page.route(/\/api\/trips\??$/, route => route.fulfill(failed
+    ? {status:503,json:{error:"Offline"}}
+    : {json:{trips:[]}}));
+  await page.goto("/student");
+  await expect(page.getByText("No upcoming departures")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Where to?"})).toBeVisible();
+  failed = true;
+  await page.getByRole("button",{name:"Refresh departures"}).click();
+  await expect(page.getByText("Departures unavailable. Refresh to try again.")).toBeVisible();
+  await expect(page.getByText("No upcoming departures")).toHaveCount(0);
+});

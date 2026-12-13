@@ -4,6 +4,7 @@ import type { TripListItem } from "@/features/trips/contracts/trip-list.types";
 
 export function useTrips(routeId?: string, driverId?: string) {
   const [trips, setTrips] = useState<TripListItem[]>([]);
+  const [tripsFailed, setTripsFailed] = useState(false);
   const [loadingTrips, setLoadingTrips] = useState(true);
 
   const fetchTrips = useCallback(async () => {
@@ -16,13 +17,16 @@ export function useTrips(routeId?: string, driverId?: string) {
       if (res.ok) {
         const data = await res.json();
         const nextTrips: TripListItem[] = data.trips || [];
+        setTripsFailed(false);
         setTrips(nextTrips);
         return nextTrips;
       } else {
+        setTripsFailed(true);
         const data = await res.json();
         toast.error(typeof data.error === "string" ? data.error : data.error?.message || "Failed to fetch trips");
       }
     } catch (error: unknown) {
+      setTripsFailed(true);
       toast.error(error instanceof Error ? error.message : "Network error fetching trips");
     } finally {
       setLoadingTrips(false);
@@ -34,5 +38,5 @@ export function useTrips(routeId?: string, driverId?: string) {
     return () => window.clearTimeout(timeout);
   }, [fetchTrips]);
 
-  return { trips, loadingTrips, fetchTrips, setTrips };
+  return { trips, tripsFailed, loadingTrips, fetchTrips, setTrips };
 }

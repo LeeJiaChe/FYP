@@ -10,9 +10,25 @@ TEST_DATABASE_CONFIRM=FYP_BUS_INTEGRATION npm run demo:fixture
 
 Open the printed loopback address. Use three separate browser profiles or contexts for Student, Driver and Admin. The verified fixture offers quick sign-in. [Demo accounts](../framework/DEMO_ACCOUNTS.md) lists the additional fixture identities. Open `/stop-display` in a fourth browser window without signing in.
 
+## Visual review
+
+On the login page, expand **Staff and demo access** if needed. Pick a quick account or use **Explore student scenarios** to fill the form, then press **Sign in**. The controls are available only in the guarded fixture. The fixture deliberately runs without Google credentials.
+
+| Account | What to try |
+| --- | --- |
+| Student 6 | Start with no bookings. Choose an outbound Home departure to prefill Book, or use Where to? to start from a stop. |
+| Student 1 | Open the next reservation and scroll through Journeys to a completed ride. A QR code is issued only during boarding at the pickup. |
+| Student 2 | Compare the deduction and recovery in Account, then open the inbox. |
+| Student 3 | Inspect credit restrictions and the pending standing request. |
+| Students 4 and 5 | Open Journeys in separate profiles. Cancel Student 4's seat on the full PV13 trip and watch Student 5 move from waiting to a reservation. |
+| Student 10 and Driver 1 | Start boarding in the driver profile, then open the student pass. Use the demo scan fallback or checked manual verification. |
+| Admin Staff | Follow a review item from the dashboard, filter Timetable and monitor the active service. |
+
+For a delayed service, select **Hospital ATM Tuanku Mizan** on the public board. The simulator and boarding gates use real elapsed time. Restart the private fixture for a fresh imminent departure.
+
 ## Six-minute walkthrough
 
-1. In Student **Book Shuttle**, use the campus stop and Wangsa Maju Section 2 on the current MYT day. Choose the imminent service and confirm. In **My Journeys**, show the automatically assigned seat and scheduled pickup.
+1. As Student 6 in **Book**, use the campus stop and Wangsa Maju Section 2 on the current MYT day. Choose the imminent service and confirm. In **Journeys**, show the automatically assigned seat and scheduled pickup.
 2. In Driver **Trip**, start boarding on the current duty. Use **Manifest** to show expected passengers. Use the sandbox token fallback in **Scan boarding pass** or use **Manual board** with explicit visual-card confirmation. Observe the successful admission, duplicate result and departure gate.
 3. In Admin **Live Operations**, view recorded progress, the occupied segment and simulated telemetry. In **Timetable**, show the overdue outbound Jalan Genting Klang fixture and the continuing-service action.
 4. On the public display, choose the campus stop and compare scheduled time, delayed service, anonymous seated or standing capacity and the update time.

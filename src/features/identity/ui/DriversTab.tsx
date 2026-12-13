@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 
 import { Edit, Plus } from "lucide-react";
 
@@ -11,8 +12,9 @@ export default function DriversTab({
   onCreate: () => void;
   onEdit: (driver: any) => void;
 }) {
-  return (
-    <div className="management-view animate-fade-in">
+  const [query,setQuery] = useState("");
+  const shown = drivers.filter(row => [row.name,row.email].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  return (<div className="management-view animate-fade-in">
       <header className="management-header">
         <div>
           <p className="eyebrow">Assignment accounts</p>
@@ -25,6 +27,7 @@ export default function DriversTab({
           <Plus aria-hidden className="size-4" /> Add driver
         </button>
       </header>
+      <div className="schedule-tools"><input type="search" className="input-field" value={query} aria-label="Search drivers" placeholder="Name or email" onChange={e=>setQuery(e.target.value)} /><span role="status">{shown.length} of {drivers.length}</span></div>
       <div className="management-table-wrap">
         <table className="management-table">
           <thead>
@@ -37,7 +40,7 @@ export default function DriversTab({
             </tr>
           </thead>
           <tbody>
-            {drivers.map((driver) => (
+            {shown.map((driver) => (
               <tr key={driver.id}>
                 <td>
                   <strong>{driver.name}</strong>

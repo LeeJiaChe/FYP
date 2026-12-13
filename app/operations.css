@@ -1,0 +1,568 @@
+/* Dispatch and fleet management */
+.admin-shell .admin-content {
+  padding: clamp(1rem, 2.5vw, 2.5rem);
+  max-width: 92rem;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.admin-shell .admin-sidebar nav button {
+  border: 0;
+  border-radius: 10px;
+  font-size: 0.91rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.2rem;
+  font-weight: 570;
+}
+.admin-shell .admin-sidebar nav button.active {
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-weight: 730;
+}
+.admin-shell .admin-sidebar nav h2 {
+  font-size: 0.71rem;
+  letter-spacing: 0.09em;
+}
+.admin-shell .admin-sidebar-heading strong {
+  font-size: 1.05rem;
+}
+.dispatch,
+.dispatch-grid,
+.dispatch-grid > div {
+  display: grid;
+  gap: 1.4rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dispatch > header,
+.dispatch article,
+.dispatch aside button,
+.schedule-tools {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.dispatch > header,
+.schedule-tools {
+  flex-wrap: wrap;
+}
+.dispatch p,
+.dispatch small,
+.schedule-tools span {
+  color: var(--text-secondary);
+  font-size: 0.87rem;
+  display: block;
+}
+.dispatch h2 {
+  font-size: 1.1rem;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+.dispatch h2 span {
+  margin-left: 0.5rem;
+  color: var(--text-muted);
+  font-weight: 550;
+}
+.dispatch :is(aside, section) {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: var(--shadow-card);
+}
+.dispatch .working-routes {
+  background: var(--surface-selected);
+}
+.working-routes article {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+}
+.working-routes h3 {
+  font-size: 1.36rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  margin: 0.25rem 0;
+}
+.dispatch b {
+  background: var(--sun);
+  color: var(--ink);
+  padding: 0.17rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.dispatch aside button {
+  border-top: 1px solid var(--border);
+  width: 100%;
+  padding: 1rem 0;
+  text-align: left;
+  font-size: 0.92rem;
+  font-weight: 610;
+}
+.dispatch aside h2,
+.dispatch-next h2 {
+  margin-bottom: 0.9rem;
+}
+.dispatch aside p {
+  margin: 0 0 1rem;
+}
+.dispatch aside button:hover {
+  color: var(--accent);
+}
+.dispatch-next article {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) minmax(4.5rem, auto);
+  border-top: 1px solid var(--border);
+  padding: 0.9rem 0;
+  font-size: 0.95rem;
+}
+.dispatch-next article span {
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: 0.87rem;
+}
+.dispatch time {
+  font-size: 1.1rem;
+  font-weight: 720;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.dispatch time small {
+  font-weight: 500;
+}
+.schedule-tools {
+  margin: 1rem 0;
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+.schedule-tools .input-field {
+  width: min(100%, 21rem);
+  margin-right: auto;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.schedule-tools button {
+  min-height: 44px;
+  padding: 0 0.8rem;
+  font-size: 0.9rem;
+  border-radius: 10px;
+}
+.schedule-tools button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--canvas);
+}
+.schedule-blocks {
+  margin-bottom: 1rem;
+  font-size: 0.92rem;
+}
+.schedule-blocks summary {
+  padding: 0.8rem 0;
+}
+.admin-shell .management-table-wrap,
+.admin-shell .timetable-days > section,
+.admin-shell .student-admin-directory,
+.admin-shell .student-admin-record,
+.admin-shell .route-workspace,
+.admin-shell .appeals-workspace {
+  background: var(--surface);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.admin-shell .management-table :is(td, th),
+.admin-shell .timetable-days :is(strong, span),
+.admin-shell .student-admin,
+.admin-shell .appeal-detail p {
+  font-size: 0.89rem;
+}
+.admin-shell .management-table th {
+  text-transform: none;
+  letter-spacing: 0;
+  background: var(--surface-subtle);
+}
+.admin-shell .management-table tbody tr:hover,
+.admin-shell .timetable-days article:hover {
+  background: var(--surface-subtle);
+}
+.admin-shell .timetable-days > section {
+  padding: 1rem;
+}
+.admin-shell :is(.timetable-days, .management-view) .badge {
+  font-size: 0.78rem;
+  text-transform: capitalize;
+}
+.admin-shell :is(.route-detail, .appeal-detail, .live-operations-workspace, .oi-filterbar) {
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-shell :is(.route-line-group, .appeal-queue) button.active {
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+.admin-shell .management-header .section-subtitle {
+  font-size: 0.9rem;
+}
+.admin-shell .admin-content .eyebrow {
+  color: var(--accent);
+  font-size: 0.84rem;
+}
+.admin-shell .oi-filterbar {
+  padding: 1rem;
+  gap: 0.85rem;
+}
+.admin-shell .oi-presets button.is-active {
+  background: var(--action-primary);
+  color: var(--on-brand);
+}
+@media (min-width: 1110px) {
+  .dispatch-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.42fr);
+  }
+}
+@media (max-width: 620px) {
+  .dispatch-next article {
+    grid-template-columns: 3.4rem minmax(0, 1fr);
+  }
+  .dispatch-next article span {
+    grid-column: 2;
+    text-align: left;
+  }
+  .schedule-tools button {
+    padding-inline: 0.6rem;
+  }
+}
+
+/* Driver work surface */
+.driver-shell .driver-content {
+  max-width: 76rem;
+  padding: clamp(0.8rem, 2.3vw, 1.8rem);
+  margin: auto;
+}
+.driver-content .driver-trip-selector {
+  padding: 1.25rem;
+  border: none;
+  background: #073d3d;
+  color: white;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.driver-content .driver-duty-line :is(span, p, small, strong) {
+  color: white;
+  font-size: 0.96rem;
+}
+.driver-content .driver-duty-line > span {
+  color: #89efd2;
+  font-size: 0.93rem;
+  font-weight: 690;
+}
+.driver-content .driver-duty-line strong {
+  font-size: clamp(1.22rem, 2.5vw, 1.62rem);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+.shift-time {
+  color: #b4dcd4;
+  font-weight: 650;
+}
+.shift-time time {
+  font-size: 2.2rem;
+  letter-spacing: -0.05em;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.driver-content .driver-view-nav {
+  gap: 0.35rem;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 0;
+  border-radius: 16px;
+  margin: 1rem 0;
+}
+.driver-content .driver-view-nav button {
+  min-height: 50px;
+  flex: 1;
+  border: 0;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 650;
+  justify-content: center;
+}
+.driver-content .driver-view-nav button.active {
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+.driver-content .driver-mission-surface {
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.driver-content .driver-mission-surface:before {
+  content: none;
+}
+.driver-content .driver-mission-header {
+  background: transparent;
+  border: 0;
+  padding: 0 0.2rem 0.85rem;
+  flex-wrap: wrap;
+}
+.driver-content .driver-mission-controls :is(.driver-overflow, .badge),
+.driver-content .driver-mission-identity strong {
+  font-size: 0.95rem;
+  text-transform: capitalize;
+}
+.driver-content .driver-trip-workspace {
+  gap: 1rem;
+}
+.driver-content .driver-trip-workspace > section {
+  border-radius: 18px;
+  background: var(--surface);
+  border: 0;
+  padding: 1.3rem;
+  min-width: 0;
+}
+.driver-content .driver-current-stop h2 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.driver-content .driver-service-times {
+  margin-block: 1rem;
+}
+.driver-content
+  :is(
+    .driver-service-times dt,
+    .driver-stop-list small,
+    .driver-current-stop > div > span,
+    .driver-action-label,
+    .manifest-empty,
+    .manifest-row span,
+    .scanner-status
+  ) {
+  font-size: 0.88rem;
+}
+.driver-content
+  :is(.driver-service-times dd, .driver-stop-list strong, .manifest-row strong, .manifest-row p) {
+  font-size: 1rem;
+}
+.driver-content .driver-passenger-load {
+  background: var(--surface-subtle);
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 14px;
+  gap: 0.5rem;
+}
+.driver-content .driver-passenger-load span {
+  display: grid;
+  line-height: 1.2;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+.driver-content .driver-passenger-load strong {
+  font-size: 1.55rem;
+  font-weight: 720;
+}
+.driver-content .driver-primary-action {
+  min-height: 66px;
+  font-size: 1.18rem;
+  font-weight: 710;
+  background: var(--action-primary);
+  color: var(--on-brand);
+  border: 0;
+}
+.driver-content .driver-primary-action:hover {
+  background: var(--action-primary-hover);
+}
+.driver-content .driver-context-actions button,
+.driver-shell .btn-secondary,
+.driver-shell .btn-primary {
+  min-height: 50px;
+  font-size: 0.98rem;
+}
+.driver-content .driver-primary-area .dwell {
+  padding: 0.75rem;
+  background: var(--warning-subtle);
+  border-radius: 10px;
+  color: var(--warning);
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.driver-content .driver-stop-list li.current > span {
+  background: var(--action-primary);
+  color: var(--on-brand);
+}
+.driver-content .driver-stop-list li.next > span {
+  background: var(--sun);
+  color: var(--ink);
+}
+.driver-content .driver-stop-list li.next small {
+  font-weight: 740;
+  color: var(--accent);
+}
+.driver-content .manifest-group.priority {
+  background: var(--surface-selected);
+  border-radius: 18px;
+  padding: 1rem;
+}
+.driver-shell .driver-dialog-form label {
+  font-size: 1rem;
+  padding-block: 1rem;
+}
+.driver-shell input[type="checkbox"] {
+  min-width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+.driver-shell .scanner-status {
+  font-size: 1rem;
+  padding-block: 0.8rem;
+}
+.driver-shell .scan-result strong {
+  font-size: 1.2rem;
+}
+@media (max-width: 620px) {
+  .shift-time {
+    display: none;
+  }
+  .driver-content .driver-view-nav button {
+    font-size: 0.86rem;
+    padding-inline: 0.2rem;
+    gap: 0.2rem;
+  }
+  .driver-content .driver-view-nav button svg {
+    display: none;
+  }
+  .driver-content .driver-trip-workspace > section {
+    padding: 1rem;
+  }
+}
+@media (min-width: 900px) {
+  .admin-mobile-menu,
+  .admin-sidebar-heading button {
+    display: none;
+  }
+  .admin-layout {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+  .admin-sidebar {
+    position: sticky;
+    z-index: 1;
+    inset: auto;
+    top: 4rem;
+    width: auto;
+    height: calc(100dvh - 4rem);
+    visibility: visible;
+    transform: none;
+  }
+  .management-header {
+    flex-direction: row;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .route-workspace {
+    grid-template-columns: minmax(13rem, 0.55fr) minmax(0, 1.45fr);
+  }
+  .route-detail > header {
+    flex-direction: row;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .appeals-workspace {
+    grid-template-columns: minmax(15rem, 0.7fr) minmax(0, 1.3fr);
+  }
+  .appeal-decision > div {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}
+.admin-shell .student-admin h1 {
+  font-weight: 740;
+  font-size: 1.95rem;
+}
+.admin-shell .admin-eta-panel {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.admin-shell .admin-eta-panel .bg-slate-50 {
+  background: var(--surface-subtle);
+}
+.admin-shell .admin-eta-panel :is(h3, .text-slate-900) {
+  color: var(--text);
+}
+.admin-shell .admin-eta-panel .text-slate-500 {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.admin-shell .admin-eta-panel > div.flex {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.admin-shell .timetable-view {
+  gap: 0.65rem;
+}
+.admin-shell .timetable-days {
+  gap: 1rem;
+  margin-top: 0;
+}
+.admin-shell .timetable-days article {
+  padding: 0.9rem 0.35rem;
+}
+.driver-content .driver-mission-controls .driver-overflow {
+  text-transform: none;
+  min-height: 46px;
+}
+.driver-shell .driver-content .driver-stop-list li.next > span {
+  background: var(--sun);
+  color: var(--ink);
+}
+@media (min-width: 760px) {
+  .driver-content .driver-duty-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 1rem;
+  }
+  .driver-duty-line > p,
+  .driver-duty-line > small {
+    grid-column: 2;
+    text-align: right;
+  }
+  .driver-duty-line > p:first-of-type {
+    grid-row: 1;
+  }
+  .driver-content .driver-trip-selector {
+    padding: 1rem 1.3rem;
+    flex-wrap: nowrap;
+  }
+  .driver-content .driver-assignment-summary {
+    flex: 1;
+  }
+  .driver-content .driver-trip-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+  .driver-content .driver-service-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .driver-content .driver-view-nav {
+    margin: 0.75rem 0;
+  }
+}
+@media (min-width: 760px) {
+  .driver-shell .driver-content {
+    padding-block: 0.8rem;
+  }
+  .driver-content .driver-service-times {
+    margin-block: 0.7rem;
+  }
+  .driver-content .driver-primary-area {
+    margin-block: 0.65rem;
+  }
+  .driver-content .driver-trip-workspace > section {
+    padding: 1rem 1.15rem;
+  }
+}

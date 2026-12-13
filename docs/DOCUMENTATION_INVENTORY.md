@@ -77,3 +77,7 @@ The original tree and the previous full product specification are recoverable at
 | Phase and Final documents | Historical status, prior revision and revision date are explicit. Established paths preserve older academic and Git references. Prior test results and migration SQL are preserved. |
 | Removed active duplicates | None in Round 2. The earlier removed NOTES and Todo copies remain recoverable at the earlier baseline. |
 | Academic source material | Individual scope and evidence remain distinct from operational instructions. The owner questionnaire, reconciliation handoff and chapters stay outside published commits. |
+
+## Product design candidate
+
+[PRODUCT_DESIGN.md](PRODUCT_DESIGN.md) records the visual research, alternatives, interface decisions and review procedure for the proposed redesign.
