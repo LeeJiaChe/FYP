@@ -15,6 +15,7 @@ import {
   Route,
   UserCheck,
   Users,
+  Timer,
   Calendar,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -407,7 +408,10 @@ export default function DriverPortal({
   const earliestDeparture = manifest?.currentStop?.earliestDeparture;
   const isFinalStop = manifest?.currentStop != null && manifest.currentStop.position === manifest.stops.length - 1;
   const nextStop = manifest?.stops.find((stop) => !stop.actualArrival && !stop.actualDeparture && !stop.passedAt);
-  const waitingToDepart = Boolean(earliestDeparture && nowMs < new Date(earliestDeparture).getTime());
+  const remainingSeconds = earliestDeparture
+    ? Math.max(0, Math.ceil((Date.parse(earliestDeparture) - nowMs) / 1000))
+    : 0;
+  const waitingToDepart = remainingSeconds > 0;
 
   function primaryAction() {
     if (!manifest || terminal) return null;
@@ -581,18 +585,10 @@ export default function DriverPortal({
           {manifest && view === "trip" && (
             <section className="driver-mission-surface">
               <header className="driver-mission-header">
-                <div className="driver-mission-identity">
-                  <span>
-                    <Bus aria-hidden />
-                  </span>
-                  <div>
-                    <strong>{manifest.trip.busPlateNumber}</strong>
-                  </div>
-                </div>
                 <div className="driver-mission-controls">
                   <div className="active-trip-status">
                     <span className="badge badge-blue">
-                      {manifest.trip.status === "NOT_STARTED" ? "Ready to start" : manifest.trip.status === "DEPARTED" ? "In service" : manifest.trip.status.toLowerCase()}
+                      {manifest.trip.status === "NOT_STARTED" ? "Ready to start" : manifest.trip.status === "DEPARTED" ? "In service" : manifest.trip.status === "BOARDING" ? "Boarding" : manifest.trip.status.toLowerCase()}
                     </span>
                     {isOverdueNotStarted && (
                       <span className="badge badge-amber">
@@ -661,26 +657,29 @@ export default function DriverPortal({
                     {manifest.trip.expectedDelayMinutes > 0 && <div><dt>Reported delay</dt><dd>+{manifest.trip.expectedDelayMinutes} min</dd></div>}
                   </dl>
                   <div className="driver-passenger-load">
-                    <span>
-                      <strong className="tabular-nums">
-                        {boardNow.length}
-                      </strong>{" "}
-                      waiting
+                    <span data-priority={boardNow.length > 0}>
+                      <strong className="tabular-nums">{boardNow.length}</strong>{" "}
+                      expected here
                     </span>
                     <span>
                       <strong className="tabular-nums">{onBoard.length}</strong>{" "}
                       on board
                     </span>
-                    <span><strong className="tabular-nums">{alightHere.length}</strong> due to alight</span>
+                    <span data-priority={alightHere.length > 0}><strong className="tabular-nums">{alightHere.length}</strong> due to alight</span>
                   </div>
                   {manifest.trip.delayReason && (
                     <p className="delay-reason">{manifest.trip.delayReason}</p>
                   )}
                   <div className="driver-primary-area">
-                    <span className="driver-action-label">
+                    <span className={waitingToDepart ? "sr-only" : "driver-action-label"}>
                       {terminal ? "Current state" : "Next operation"}
                     </span>
-                    {waitingToDepart && earliestDeparture && <p className="dwell">Hold until {formatMytTime(earliestDeparture)} MYT · {Math.ceil((Date.parse(earliestDeparture) - nowMs) / 1000)} s left</p>}
+                    {waitingToDepart && earliestDeparture && (
+                      <p className="dwell">
+                        <Timer aria-hidden size={20} /> Hold until {formatMytTime(earliestDeparture)} MYT
+                        <strong role="timer">{Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, "0")} left</strong>
+                      </p>
+                    )}
                     {primaryAction() || (
                       <p>
                         This Trip is complete. No operational action is

@@ -1,6 +1,6 @@
 "use client";
 
-import { DoorOpen, Navigation, QrCode, RefreshCw, Ticket } from "lucide-react";
+import { DoorOpen, Navigation, Ticket, QrCode, RefreshCw } from "lucide-react";
 
 import { StudentBookingEtaCard } from "@/features/eta/ui";
 import { formatMytDate, formatMytDateTime, formatMytTime } from "@/shared/time/operational-time";
@@ -76,11 +76,22 @@ export default function MyBookingsTab(props: Props) {
     .sort((a, b) => new Date(a.trip.departureTime).getTime() - new Date(b.trip.departureTime).getTime());
   const upcoming = [...activeBoarded, ...future];
   const past = myBookings.filter((booking) => classifyStudentJourney(booking, now) === "PAST");
+  // Attach a promotion only to its exact booking, even after cancellation or completion.
+  const promotions = new Map(
+    waitlistEntries
+      .filter((entry) => entry.status === "PROMOTED" && entry.promotedBookingId)
+      .map((entry) => [entry.promotedBookingId, entry]),
+  );
+  const requests = waitlistEntries.filter(
+    (entry) =>
+      entry.status !== "PROMOTED" || !myBookings.some((booking) => booking.id === entry.promotedBookingId),
+  );
   const empty = myBookings.length === 0 && waitlistEntries.length === 0 && walkInIntents.length === 0;
   const loading = props.bookingsStatus === "loading" || props.walkInsStatus === "loading";
   const failed = props.bookingsStatus === "error" || props.walkInsStatus === "error";
 
   function bookingRow(booking: any, focal = false) {
+    const promotion = promotions.get(booking.id);
     const historical = classifyStudentJourney(booking, now) === "PAST";
     const stateClass = ["CANCELLED", "NO_SHOW", "INTERRUPTED"].includes(booking.status)
       ? "is-cancelled"
@@ -107,6 +118,14 @@ export default function MyBookingsTab(props: Props) {
           <p>
             {booking.trip.routeName} · Seat {booking.seatNumber} · {booking.trip.busPlateNumber}
           </p>
+          {promotion && (
+            <details className="promotion">
+              <summary>Waitlist · Seat assigned</summary>
+              <small>Joined {formatMytDateTime(promotion.queuedAt)} MYT</small>
+              {promotion.promotedAt && <small>Assigned {formatMytDateTime(promotion.promotedAt)} MYT</small>}
+              <small>This request became the reservation above.</small>
+            </details>
+          )}
           {booking.outcomeReason && <small>{outcomeDescription(booking.outcomeReason)}</small>}
           {booking.checkedInAt && (
             <small>
@@ -128,19 +147,29 @@ export default function MyBookingsTab(props: Props) {
                     : "Exit recorded"}
             </small>
           )}
-          {focal && shouldShowStudentJourneyEta(booking, now) && (
-            <div className="my-2">
-              <StudentBookingEtaCard
-                key={booking.checkedInAt ? "dropoff" : "pickup"}
-                bookingId={booking.id}
-              />
-            </div>
-          )}
+          {focal &&
+            (!booking.boardingStartedAt || booking.checkedInAt) &&
+            shouldShowStudentJourneyEta(booking, now) && (
+              <div className="my-2">
+                <StudentBookingEtaCard
+                  key={booking.checkedInAt ? "dropoff" : "pickup"}
+                  bookingId={booking.id}
+                />
+              </div>
+            )}
         </div>
         <div className="journey-actions">
           {booking.status === "CONFIRMED" && !booking.checkedInAt && (
             <button onClick={() => props.onOpenQR(booking)} className="btn-primary">
-              <QrCode aria-hidden className="size-4" /> Reserved Pass
+              {booking.boardingStartedAt ? (
+                <>
+                  <QrCode aria-hidden className="size-4" /> Reserved Pass
+                </>
+              ) : (
+                <>
+                  <Ticket aria-hidden className="size-4" /> View reservation
+                </>
+              )}
             </button>
           )}
           {booking.status === "CONFIRMED" && booking.checkedInAt && !booking.actualAlightedAt && (
@@ -182,7 +211,7 @@ export default function MyBookingsTab(props: Props) {
         !loading &&
         !failed && (
           <div className="journey-empty">
-            <Ticket aria-hidden className="size-8" />
+            <div className="empty-stop" aria-hidden />
             <strong>No journeys yet</strong>
             <p>Your reservations, passes and past rides will appear here.</p>
             <button onClick={props.onBrowseTrips} className="btn-primary">
@@ -195,16 +224,15 @@ export default function MyBookingsTab(props: Props) {
           {upcoming.length > 0 && (
             <section>
               <h2>
-                {activeBoarded.length > 0 ? "On board &amp; upcoming" : "Upcoming"}{" "}
-                <span>{upcoming.length}</span>
+                {activeBoarded.length > 0 ? "On board & upcoming" : "Upcoming"} <span>{upcoming.length}</span>
               </h2>
               <div>{upcoming.map((booking, index) => bookingRow(booking, index === 0))}</div>
             </section>
           )}
-          {(waitlistEntries.length > 0 || walkInIntents.length > 0) && (
+          {(requests.length > 0 || walkInIntents.length > 0) && (
             <section>
               <h2>
-                Standing &amp; waitlist <span>{waitlistEntries.length + walkInIntents.length}</span>
+                Standing &amp; waitlist <span>{requests.length + walkInIntents.length}</span>
               </h2>
               <div>
                 {walkInIntents.map((intent) => (
@@ -249,7 +277,7 @@ export default function MyBookingsTab(props: Props) {
                     </div>
                   </article>
                 ))}
-                {waitlistEntries.map((entry) => (
+                {requests.map((entry) => (
                   <article key={entry.id} className="journey-row alternative is-waitlist">
                     <div className="journey-main">
                       <span className={`journey-status ${requestStyle(entry.status)}`}>
@@ -263,6 +291,9 @@ export default function MyBookingsTab(props: Props) {
                       </p>
                       <small>Joined {formatMytDateTime(entry.queuedAt)} MYT</small>
                       {entry.outcomeReason && <small>{outcomeDescription(entry.outcomeReason)}</small>}
+                      {entry.status === "PROMOTED" && (
+                        <small>Promotion history only. Refresh to see the linked reservation.</small>
+                      )}
                       {entry.status === "WAITING" && (
                         <>
                           <p role="status">Queue position: #{entry.queuePosition} for this trip</p>

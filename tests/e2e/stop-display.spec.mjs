@@ -25,6 +25,7 @@ test("public stop board lists anonymous departures and refreshes a selected stop
 test("an independent public display refreshes after an authorized Driver reports delay", async ({ browser, baseURL }) => {
   const publicPage = await browser.newPage();
   const driver = await browser.newContext({ baseURL });
+  const student = await browser.newPage({ baseURL });
   try {
     const login = await driver.request.post("/api/auth/login", {
       headers: { origin: baseURL }, data: { emailOrStudentId: "driver2@tarumt.edu.my", password: "password123" },
@@ -46,7 +47,16 @@ test("an independent public display refreshes after an authorized Driver reports
     expect(updated.status(), await updated.text()).toBe(200);
     await expect(row.getByText("Delayed", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
     expect((await publicPage.request.get("/api/notifications/mine")).status()).toBe(401);
+    const signedIn = await student.request.post("/api/auth/login", {
+      headers: { origin: baseURL }, data: { emailOrStudentId: "student7@student.tarc.edu.my", password: "password123" },
+    });
+    expect(signedIn.ok()).toBeTruthy();
+    await student.goto("/student?view=track");
+    await student.getByLabel("Choose a service").selectOption(active.id);
+    await expect(student.getByRole("region", { name: "Service status" })).toContainText("Delay report +12 min");
+    await expect(student.getByRole("region", { name: "Route progress" }).locator("time").nth(stop.position))
+      .toHaveAttribute("datetime", stop.plannedArrival);
   } finally {
-    await Promise.all([publicPage.close(), driver.close()]);
+    await Promise.all([publicPage.close(), driver.close(), student.close()]);
   }
 });

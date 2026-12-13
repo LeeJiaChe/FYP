@@ -1,6 +1,15 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, ChevronRight, Navigation, QrCode, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  Navigation,
+  QrCode,
+  Ticket,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { useState } from "react";
 import type { TripListItem } from "@/features/trips/public";
 import RestrictedBanner from "@/components/student/RestrictedBanner";
@@ -113,7 +122,7 @@ export default function StudentHome({
               <span>{journey.boardingStopName}</span>
               <span>{journey.dropOffStopName}</span>
             </div>
-            {journey.id && (
+            {journey.id && (boarded || !journey.boardingStartedAt) && (
               <section aria-label="Current or next journey arrival estimate">
                 <StudentBookingEtaCard key={journey.id + boarded} bookingId={journey.id} />
               </section>
@@ -121,8 +130,17 @@ export default function StudentHome({
             <div className="ride-buttons">
               {!boarded && (
                 <button className="btn-primary" onClick={() => onOpenReservedPass(journey)}>
-                  <QrCode size={20} aria-hidden />
-                  Open boarding pass
+                  {journey.boardingStartedAt ? (
+                    <>
+                      <QrCode size={20} aria-hidden />
+                      Open boarding pass
+                    </>
+                  ) : (
+                    <>
+                      <Ticket size={20} aria-hidden />
+                      View reservation
+                    </>
+                  )}
                 </button>
               )}
               <button
@@ -133,6 +151,9 @@ export default function StudentHome({
                 {boarded ? "Track this journey" : "Track bus"}
               </button>
             </div>
+            {!boarded && !journey.boardingStartedAt && (
+              <small className="qr-window">Your QR code appears when boarding opens at your stop.</small>
+            )}
           </section>
         ) : (
           <>
@@ -152,7 +173,7 @@ export default function StudentHome({
             <ChevronRight size={18} aria-hidden />
           </button>
         )}
-        {running && !failed && running.id !== journey?.trip?.id && (
+        {running && !failed && !journey && (
           <button className="running-bus" onClick={() => onTrackShuttle(running.id)}>
             <Navigation size={20} aria-hidden />
             <span>
@@ -169,8 +190,8 @@ export default function StudentHome({
       <section className="coming-up">
         <header>
           <div>
-            <h2>Next departures</h2>
-            <p>{formatMytDate(currentTime, { weekday: "long", day: "numeric", month: "long" })} · MYT</p>
+            <h2>Scheduled departures</h2>
+            <p>Malaysia time (MYT)</p>
           </div>
           <button aria-label="Refresh departures" onClick={onRefresh}>
             <RefreshCw size={18} aria-hidden />
@@ -210,7 +231,21 @@ export default function StudentHome({
                   </time>
                   <span>
                     <strong>{t.tripStops?.at(-1)?.stopName}</strong>
-                    <small>From {t.tripStops?.[0]?.stopName}</small>
+                    <small>Board at {t.tripStops?.[0]?.stopName}</small>
+                    <span className="direction-copy">
+                      {t.direction === "INBOUND"
+                        ? "To campus"
+                        : t.direction === "OUTBOUND"
+                          ? "From campus"
+                          : "Scheduled"}
+                      {t.serviceState === "SERVICE_UNCONFIRMED"
+                        ? " · Unconfirmed"
+                        : t.serviceState === "AWAITING_STAFFING"
+                          ? " · Awaiting driver"
+                          : t.tripStops?.[0]?.bookingEligibility?.reason === "BOOKING_NOT_OPEN"
+                            ? " · Booking opens later"
+                            : null}
+                    </span>
                     {!!t.expectedDelayMinutes && <small>Expected delay · {t.expectedDelayMinutes} min</small>}
                   </span>
                   <ChevronRight size={18} aria-hidden />

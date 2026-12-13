@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, Plus, XCircle } from "lucide-react";
+import { CalendarClock, Plus, Search, XCircle } from "lucide-react";
 import { formatMytDate, formatMytTime } from "@/shared/time/operational-time";
 
 export default function TripsTab({
@@ -82,21 +82,26 @@ export default function TripsTab({
         )}
       </header>
       <div className="schedule-tools">
-        <input
-          className="input-field"
-          type="search"
-          aria-label="Search schedule"
-          placeholder="Route, bus, driver or block"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {(isDriverPortal ? ["All", "Active", "Scheduled"] : ["All", "Active", "Scheduled", "Review"]).map(
-          (name) => (
-            <button key={name} aria-pressed={scope === name} onClick={() => setScope(name)}>
-              {name}
-            </button>
-          ),
-        )}
+        <label>
+          <Search size={17} aria-hidden />
+          <input
+            className="input-field"
+            type="search"
+            aria-label="Search schedule"
+            placeholder="Route, bus, driver or block"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div role="group" aria-label="Filter services">
+          {(isDriverPortal ? ["All", "Active", "Scheduled"] : ["All", "Active", "Scheduled", "Review"]).map(
+            (name) => (
+              <button key={name} aria-pressed={scope === name} onClick={() => setScope(name)}>
+                {name}
+              </button>
+            ),
+          )}
+        </div>
       </div>
       {!!blocks.length && (
         <details className="schedule-blocks">
@@ -143,15 +148,19 @@ export default function TripsTab({
                           </small>
                           {trip.continuityFromPrevious?.status !== "CONTINUOUS_OK" &&
                             trip.continuityFromPrevious?.message && (
-                              <small className="text-amber-400">{trip.continuityFromPrevious.message}</small>
+                              <details className="transition-note">
+                                <summary>Check block continuity</summary>
+                                {trip.continuityFromPrevious.message}
+                              </details>
                             )}
                         </>
                       )}
                       {trip.busTransitionFromPrevious?.status !== "CONTINUOUS_OK" &&
                         trip.busTransitionFromPrevious?.message && (
-                          <small className="text-amber-400">
-                            Bus transition advisory · {trip.busTransitionFromPrevious.message}
-                          </small>
+                          <details className="transition-note">
+                            <summary>Check bus transfer</summary>
+                            {trip.busTransitionFromPrevious.message}
+                          </details>
                         )}
                     </div>
                     <div className="timetable-load">
@@ -165,7 +174,7 @@ export default function TripsTab({
                       </small>
                     </div>
                     <span
-                      className={`badge ${trip.status === "CANCELLED" ? "badge-red" : trip.status === "ARRIVED" ? "badge-green" : "badge-blue"}`}
+                      className={`badge ${trip.interruptedAt || trip.status === "CANCELLED" ? "badge-red" : trip.status === "ARRIVED" ? "badge-green" : trip.delayMinutes || ["SERVICE_UNCONFIRMED", "AWAITING_STAFFING"].includes(trip.serviceState) ? "badge-amber" : "badge-blue"}`}
                     >
                       {trip.interruptedAt
                         ? "Interrupted"
@@ -175,8 +184,10 @@ export default function TripsTab({
                             ? "Awaiting staffing"
                             : trip.status === "NOT_STARTED"
                               ? "Scheduled"
-                              : trip.status.toLowerCase()}
-                      {trip.delayMinutes ? ` · expected +${trip.delayMinutes} min` : ""}
+                              : trip.status === "DEPARTED"
+                                ? "In service"
+                                : trip.status.charAt(0) + trip.status.slice(1).toLowerCase()}
+                      {trip.delayMinutes ? ` · +${trip.delayMinutes} min` : ""}
                     </span>
                     <div className="row-actions">
                       {trip.status === "DEPARTED" &&

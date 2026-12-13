@@ -1000,8 +1000,10 @@ export default function AdminPortal({
                     Confirmation or staffing <b>{unresolvedTrips.length}</b>
                   </button>
                   {unresolvedTrips.slice(0, 3).map((t) => (
-                    <p key={t.id}>
-                      {formatMytTime(t.departureTime)} · {t.routeName}
+                    <p className="duty-alert" key={t.id}>
+                      <strong>{t.serviceState === "AWAITING_STAFFING" ? "Driver needed" : "Unconfirmed"} · {t.busPlateNumber}</strong>
+                      {formatMytDate(t.departureTime, {month:"short",day:"numeric"})} · {formatMytTime(t.departureTime)} MYT
+                      <span>{t.routeName}</span>
                     </p>
                   ))}
                   {!!conflictingDuties.length && (

@@ -9,6 +9,7 @@ import {
   ChevronRight,
   MapPin,
   RefreshCw,
+  Search,
   Ticket,
 } from "lucide-react";
 import type { TripListItem } from "@/features/trips/public";
@@ -60,6 +61,7 @@ export default function TripsTab({
   onRefresh,
   onOpenSeatModal,
 }: TripsTabProps) {
+  const [query, setQuery] = useState("");
   const [fromStop, setFromStop] = useState(shortcut?.tripStops?.[0]?.stopName ?? "");
   const [toStop, setToStop] = useState(shortcut?.tripStops?.at(-1)?.stopName ?? "");
   const [travelDate, setTravelDate] = useState(shortcut ? dateKey(shortcut.departureTime) : "");
@@ -127,12 +129,14 @@ export default function TripsTab({
   }, [departures, nowMs, onRefresh]);
 
   function chooseFrom(value: string) {
+    setQuery("");
     setFromStop(value);
     setToStop("");
     setTravelDate("");
   }
 
   function chooseTo(value: string) {
+    setQuery("");
     setToStop(value);
     setTravelDate("");
   }
@@ -153,6 +157,7 @@ export default function TripsTab({
     toStop &&
     routes.some((r) => r.stops?.includes(toStop) && r.stops.indexOf(fromStop) > r.stops.indexOf(toStop));
   const choices = fromStop ? destinationStops : allStops;
+  const filteredStops = choices.filter((stop) => stop.toLowerCase().includes(query.trim().toLowerCase()));
   const today = dateKey(new Date(nowMs));
 
   return (
@@ -222,7 +227,7 @@ export default function TripsTab({
                 <CalendarDays size={19} aria-hidden />
                 Date
                 <select value={travelDate} onChange={(e) => chooseDate(e.target.value)}>
-                  <option value="">Choose a day</option>
+                  <option value="">All available dates</option>
                   {availableDates.map((d) => (
                     <option key={d} value={d}>
                       {readableDate(d)}
@@ -230,15 +235,17 @@ export default function TripsTab({
                   ))}
                 </select>
               </label>
-              <div className="directions">
-                {availableDates.slice(0, 3).map((d) => (
-                  <button key={d} aria-pressed={travelDate === d} onClick={() => chooseDate(d)}>
-                    {d === today
-                      ? "Today"
-                      : formatMytDate(d + "T00:00:00+08:00", { weekday: "short", day: "numeric" })}
-                  </button>
-                ))}
-              </div>
+              {availableDates.length > 1 && (
+                <div className="directions">
+                  {availableDates.slice(0, 3).map((d) => (
+                    <button key={d} aria-pressed={travelDate === d} onClick={() => chooseDate(d)}>
+                      {d === today
+                        ? "Today"
+                        : formatMytDate(d + "T00:00:00+08:00", { weekday: "short", day: "numeric" })}
+                    </button>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </section>
@@ -247,14 +254,34 @@ export default function TripsTab({
           {!toStop ? (
             <>
               <h2>{fromStop ? "Choose a destination" : "Where will you board?"}</h2>
+              {(choices.length > 5 || query) && (
+                <label className="stop-search">
+                  <Search size={18} aria-hidden />
+                  <input
+                    type="search"
+                    aria-label="Search stops"
+                    placeholder="Search by stop name"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+              )}
               <div className="stop-choices">
-                {choices.map((stop) => (
+                {filteredStops.map((stop) => (
                   <button key={stop} onClick={() => (fromStop ? chooseTo(stop) : chooseFrom(stop))}>
                     <MapPin size={18} aria-hidden />
                     {stop}
                     <ChevronRight aria-hidden size={17} />
                   </button>
                 ))}
+                {!!choices.length && !filteredStops.length && (
+                  <p role="status">
+                    No matching stops.{" "}
+                    <button type="button" onClick={() => setQuery("")}>
+                      Show all stops
+                    </button>
+                  </p>
+                )}
                 {!choices.length && (
                   <p role="status">
                     {loading
@@ -287,6 +314,10 @@ export default function TripsTab({
                 return (
                   <article className="departure" key={trip.id}>
                     {!travelDate && <p>{readableDate(dateKey(start))}</p>}
+                    <p className="schedule-label">
+                      <span>Scheduled departure</span>
+                      <span>Arrival</span>
+                    </p>
                     <div>
                       <time dateTime={start.toISOString()}>{formatMytTime(start)}</time>
                       <span>{Math.round((+end - +start) / 60000)} min</span>
@@ -295,15 +326,17 @@ export default function TripsTab({
                         {dateKey(start) !== dateKey(end) && " +1d"}
                       </strong>
                     </div>
-                    <p>{trip.routeName}</p>
-                    <p>
+
+                    <p className="service-summary">
                       <BusFront size={16} aria-hidden />
-                      {trip.busPlateNumber} ·{" "}
-                      {trip.status === "NOT_STARTED"
-                        ? "Scheduled"
-                        : trip.status === "DEPARTED"
-                          ? "In service"
-                          : trip.status.toLowerCase()}
+                      <span>
+                        {trip.routeName} · {trip.busPlateNumber}
+                        {trip.status === "DEPARTED"
+                          ? " · In service"
+                          : trip.status === "BOARDING"
+                            ? " · Boarding"
+                            : ""}
+                      </span>
                     </p>
                     {!!trip.expectedDelayMinutes && <b>Expected delay · {trip.expectedDelayMinutes} min</b>}
                     {eligibility?.reason !== "AVAILABLE" && (

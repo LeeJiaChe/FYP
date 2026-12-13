@@ -19,7 +19,7 @@ import { useCurrentUser } from "@/features/identity/ui";
 import { useTrips } from "@/features/trips/ui";
 import { productPolicy } from "@/shared/config/policies";
 import type { CurrentUser } from "@/shared/ui/current-user";
-import { formatMytTime } from "@/shared/time/operational-time";
+import { formatMytDate,formatMytTime } from "@/shared/time/operational-time";
 import { useAuthoritativeRefresh } from "@/shared/ui/useAuthoritativeRefresh";
 import { selectStudentEtaBooking } from "./student-journey-presentation";
 import { useOperationalClock } from "@/shared/ui/useOperationalClock";
@@ -449,6 +449,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
   const activeBookingsCount = myBookings.filter(
     (b) => b.status === "CONFIRMED"
   ).length + myWalkIns.filter((i) => i.status === "PENDING" || (i.status === "REJECTED_FULL" && !i.outcomeReason) || i.journey?.status === "BOARDED").length + myWaitlist.filter((entry) => entry.status === "WAITING").length;
+  const reviewDestination = selectedTrip?.tripStops?.find((stop: {id:string}) => stop.id === selectedJourney?.dropOffTripStopId);
   const availableSeatCount = tripSeats.filter((seat) => seat.status === "AVAILABLE").length;
   const isRestricted =
     (credit?.score ?? user?.creditScore ?? productPolicy.initialCredit) <
@@ -523,7 +524,7 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
             {bookingConfirmation && myBookings.some((row) => row.id === bookingConfirmation.id && row.status === "CONFIRMED" && !row.checkedInAt) && (
               <section className="booking-success" role="status">
                 <CheckCircle2 aria-hidden className="size-6" />
-                <div><strong>Seat {bookingConfirmation.seatNumber} confirmed</strong><p>Your boarding pass is available below.</p></div>
+                <div><strong>Seat {bookingConfirmation.seatNumber} confirmed</strong><p>Your QR code appears when boarding opens.</p></div>
                 <button type="button" onClick={() => setBookingConfirmation(null)} className="btn-ghost">Dismiss</button>
               </section>
             )}
@@ -593,20 +594,16 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
 
       {/* Reservation confirmation */}
       {selectedTrip && (
-        <Modal isOpen onClose={() => setSelectedTrip(null)} title="Review your journey" maxWidth="2xl">
+        <Modal isOpen onClose={() => setSelectedTrip(null)} title="Review your journey" maxWidth="md">
           <div className="seat-selection-flow">
-            <div className="seat-journey-context">
-              <p className="eyebrow">{selectedTrip.routeName}</p>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              Bus: {selectedTrip.busPlateNumber} • Departs:{" "}
-              {formatMytTime(selectedJourney?.boardingPlannedDeparture ?? selectedTrip.departureTime)} MYT
-              </p>
-              {selectedJourney && (
-              <h3>
-                {selectedJourney.boardingStopName} → {selectedJourney.dropOffStopName}
-              </h3>
-              )}
-            </div>
+            {selectedJourney && <div className="review-stops">
+              <header>Scheduled · {formatMytDate(selectedJourney.boardingPlannedDeparture)}<span>{selectedTrip.busPlateNumber}</span></header>
+              <div className="ride-pair">
+                <span>{selectedJourney.boardingStopName}<time>{formatMytTime(selectedJourney.boardingPlannedDeparture)} MYT</time></span>
+                <span>{selectedJourney.dropOffStopName}{reviewDestination && <time>{formatMytTime(reviewDestination.plannedArrival)} MYT{formatMytDate(reviewDestination.plannedArrival)!==formatMytDate(selectedJourney.boardingPlannedDeparture) ? " +1d" : ""}</time>}</span>
+              </div>
+              {selectedTrip.expectedDelayMinutes>0 && <strong>Reported delay +{selectedTrip.expectedDelayMinutes} min</strong>}
+            </div>}
 
             {bookingError && (
               <div className="booking-error p-3 mb-4 rounded-xl text-xs flex items-center gap-2">
@@ -616,24 +613,25 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
             )}
 
             {(selectedEligibility?.canReserve || selectedEligibility?.reason === "FULL") && (
-              <p role="status" className="mt-4 text-xs">
+              <p role="status" className="seat-tally">
                 {availableSeatCount} of {tripSeats.length} {tripSeats.length === 1 ? "seat" : "seats"} available
               </p>
             )}
             {availableSeatCount === 0 && (
-              <p className="mt-4 text-xs font-semibold text-[var(--warning)]">
+              <p className="seat-full">
                 No single seat is free across this complete journey.
               </p>
             )}
 
             <div className="seat-confirmation-bar">
               <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                {!selectedEligibility?.canReserve
+                {selectedEligibility?.reason === "FULL" ? null : !selectedEligibility?.canReserve
                   ? eligibilityMessage(selectedEligibility?.reason, selectedEligibility?.opensAt)
                   : "A numbered seat will be assigned for your entire journey."}
               </span>
 
-              {selectedEligibility?.canJoinWaitlist && !availableSeatCount && <p>Joining means you’ll automatically get a reservation if a seat opens. Cancel before boarding starts if your plans change.</p>}
+              {selectedEligibility?.canJoinWaitlist && !availableSeatCount && <p>We’ll reserve a seat automatically if one opens. Cancel before boarding starts if your plans change.</p>}
+              {(selectedEligibility?.canReserve || selectedEligibility?.canJoinWaitlist) && (
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -661,12 +659,14 @@ export default function StudentPortal({ initialUser, initialTime, initialView = 
                   </button>
                 )}
               </div>
+              )}
             </div>
             <div className="walk-in-alternative">
               <p>
-                Standing only · No guaranteed space. The driver checks capacity at boarding.
+                <strong>Standing only</strong> Space isn’t guaranteed. The driver checks at boarding.
               </p>
-              <button disabled={bookingLoading || !selectedEligibility?.canCreateWalkInIntent} onClick={handleGenerateWalkInPass} className="btn-ghost text-xs shrink-0">
+              <button disabled={bookingLoading || !selectedEligibility?.canCreateWalkInIntent} onClick={handleGenerateWalkInPass}
+                className={selectedEligibility?.canCreateWalkInIntent && !selectedEligibility.canReserve && !selectedEligibility.canJoinWaitlist ? "btn-primary" : "btn-ghost"}>
                 Generate Walk-in Pass
               </button>
               {!selectedEligibility?.canCreateWalkInIntent && <small>Standing requests are unavailable at this stop right now.</small>}

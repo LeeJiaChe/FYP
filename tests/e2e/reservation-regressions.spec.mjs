@@ -114,7 +114,10 @@ test("cancellation promotes a waiting student and updates the next student's ran
   await holderPage.getByRole("button", { name: "Yes, Cancel Booking" }).click();
   await expect(holderPage.getByRole("article").filter({ hasText: trip.routeName }).getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(firstPage.getByText("Waitlist · Seat assigned")).toBeVisible();
-  await expect(firstPage.getByText("Seat confirmed", { exact: true })).toBeVisible();
+  const promoted = firstPage.getByRole("article").filter({ hasText: trip.routeName });
+  await expect(promoted).toHaveCount(1);
+  await expect(promoted.getByText("Seat confirmed", { exact: true })).toBeVisible();
+  await expect(promoted.getByText("Waitlist · Seat assigned")).toBeVisible();
   await expect(secondPage.getByText("Waitlist · In the queue")).toBeVisible();
   await expect(secondPage.getByText("Queue position: #1 for this trip")).toBeVisible();
   expect(problems.flat()).toEqual([]);

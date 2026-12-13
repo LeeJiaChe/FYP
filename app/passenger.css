@@ -551,15 +551,6 @@
   font-size: 0.95rem;
   max-width: 32ch;
 }
-.student-shell .journey-empty:before {
-  content: "";
-  display: block;
-  width: 100%;
-  height: 140px;
-  background: url("/images/campus.webp") center/cover;
-  border-radius: 16px;
-  margin-bottom: 0.65rem;
-}
 @media (max-width: 700px) {
   .student-shell .journey-row {
     display: flex;
@@ -759,139 +750,6 @@
   text-align: center;
   border: none;
 }
-.shuttle-tracker,
-.track-layout {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-.shuttle-tracker h2 {
-  font-size: 1.18rem;
-  letter-spacing: -0.025em;
-  font-weight: 720;
-}
-.shuttle-tracker label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-secondary);
-  font-weight: 600;
-  font-size: 0.84rem;
-}
-.shuttle-tracker select {
-  flex: 1 1 100%;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-.stop-sequence,
-.position {
-  padding: 1rem;
-  background: var(--surface);
-  border-radius: 18px;
-  overflow-wrap: anywhere;
-}
-.stop-sequence header {
-  padding: 1.15rem;
-  background: var(--surface-selected);
-  border-radius: 18px 18px 0 0;
-  margin: -1rem -1rem 1rem;
-}
-.stop-sequence header strong {
-  color: var(--warning);
-  font-size: 0.88rem;
-}
-.shuttle-tracker p,
-.position small {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
-.stop-sequence > p {
-  margin: 1rem 0 0.4rem;
-}
-.stop-sequence li {
-  display: grid;
-  grid-template-columns: 30px 1fr auto;
-  gap: 0.85rem;
-  align-items: center;
-  position: relative;
-  font-weight: 640;
-  font-size: 0.96rem;
-  padding: 0.7rem 0;
-}
-.stop-sequence li > span,
-.coordinate-route span,
-.coordinate-route b {
-  position: relative;
-  display: grid;
-  place-items: center;
-  z-index: 1;
-  border-radius: 50%;
-  color: var(--accent);
-  background: var(--surface);
-  width: 30px;
-  height: 30px;
-  border: 2px solid var(--accent);
-  font-size: 0.85rem;
-}
-.stop-sequence li:not(:last-child):after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  width: 2px;
-  height: 100%;
-  background: var(--accent);
-}
-.stop-sequence li.here > span {
-  background: var(--action-primary);
-  color: var(--on-brand);
-  box-shadow: 0 0 0 5px var(--accent-subtle);
-}
-.stop-sequence .passed {
-  color: var(--text-muted);
-}
-.stop-sequence small {
-  color: var(--accent);
-  display: block;
-}
-.position header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.position button {
-  padding: 0.8rem;
-}
-.coordinate-route {
-  position: relative;
-  background: var(--surface-subtle);
-  color: var(--accent);
-  height: 240px;
-  margin: 0.8rem 0;
-  border-radius: 12px;
-}
-.coordinate-route :is(span, b) {
-  position: absolute;
-  transform: translate(-50%, -50%);
-}
-.coordinate-route b {
-  background: var(--sun);
-  color: var(--ink);
-  width: 40px;
-  height: 40px;
-  border: none;
-  box-shadow: 0 4px 12px #1235;
-}
-@media (min-width: 850px) {
-  .track-layout {
-    grid-template-columns: 1.1fr 1fr;
-  }
-  .shuttle-tracker label select {
-    flex-basis: 60%;
-  }
-}
 .student-shell .journeys-view > header {
   flex-direction: row;
   gap: 0.4rem;
@@ -966,4 +824,488 @@
 .wallet :is(.pass-qr-error, .pass-qr-placeholder) {
   max-width: 100%;
   font-size: 0.94rem;
+}
+
+/* Passenger tracking */
+.shuttle-tracker,
+.track-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.track-picker,
+.track-picker label,
+.trip-focus :is(header, footer),
+.trip-focus header span,
+.rail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.track-picker label {
+  position: relative;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent);
+  min-height: 44px;
+  padding: 0 0.9rem;
+  font-weight: 680;
+  font-size: 0.92rem;
+}
+.track-picker select.input-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.track-picker label:focus-within {
+  outline: 3px solid var(--focus);
+}
+.shuttle-tracker h2 {
+  font-size: 1.12rem;
+  font-weight: 710;
+  line-height: 1.28;
+  letter-spacing: -0.025em;
+}
+.trip-focus,
+.rail {
+  border-radius: 20px;
+  padding: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.trip-focus {
+  background: #073f3c;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .trip-focus {
+  background: #104e48;
+}
+.trip-focus header {
+  margin-bottom: 1.1rem;
+  flex-wrap: wrap;
+  font-size: 0.89rem;
+  font-weight: 630;
+}
+.trip-focus header span {
+  color: #cbf5e5;
+}
+.trip-focus b {
+  color: var(--ink);
+  background: var(--sun);
+  font-size: 0.8rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 7px;
+}
+.trip-focus p,
+.trip-focus footer {
+  color: #cfebe3;
+  font-size: 0.87rem;
+  line-height: 1.45;
+}
+.trip-focus h2 {
+  font-size: 1.29rem;
+  margin-top: 0.15rem;
+  color: white;
+}
+.trip-focus > strong {
+  display: block;
+  font-size: clamp(1.5rem, 7vw, 2.3rem);
+  line-height: 1.14;
+  color: #91f2d0;
+  letter-spacing: -0.045em;
+  margin: 0.5rem 0 0.25rem;
+}
+.trip-focus footer {
+  border-top: 1px solid #ffffff32;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+}
+.trip-focus footer small {
+  display: block;
+  font-size: 0.8rem;
+  color: #bde4dc;
+}
+.trip-focus button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff14;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.trip-focus button:hover {
+  background: #ffffff32;
+}
+.trip-focus .student-eta-message {
+  color: var(--text);
+}
+.rail {
+  background: var(--surface);
+  padding-inline: 1rem;
+}
+.rail header {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.rail header span,
+.rail p {
+  color: var(--text-secondary);
+  font-size: 0.81rem;
+}
+.rail p {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+.rail ol {
+  padding: 0.6rem 0;
+}
+.rail li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr) 4.9rem;
+  gap: 0.62rem;
+  align-items: center;
+  padding: 0.85rem 0;
+  min-height: 4.5rem;
+  font-weight: 660;
+  font-size: 0.96rem;
+  line-height: 1.32;
+}
+.rail li:not(:last-child):before {
+  content: "";
+  position: absolute;
+  width: 4px;
+  left: calc(1.05rem - 2px);
+  top: 50%;
+  height: 100%;
+  background: var(--accent);
+}
+.rail li.passed {
+  color: var(--text-secondary);
+}
+.rail li.passed:before {
+  background: var(--border-strong);
+}
+.station,
+.vehicle {
+  z-index: 1;
+  grid-area: 1/1;
+  place-self: center;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  width: 15px;
+  height: 15px;
+  border: 3px solid var(--accent);
+}
+.passed .station {
+  width: 19px;
+  height: 19px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-strong);
+}
+.rail .here .station {
+  width: 19px;
+  height: 19px;
+  box-shadow: 0 0 0 5px var(--surface-selected);
+}
+.vehicle {
+  width: 33px;
+  height: 33px;
+  color: var(--ink);
+  border: none;
+  background: var(--sun);
+  box-shadow: 0 2px 5px #08292420;
+}
+.vehicle.between {
+  position: absolute;
+  grid-area: auto;
+  top: 0;
+  transform: translateY(-50%);
+  left: calc(1.05rem - 16.5px);
+}
+.rail li small {
+  display: block;
+  color: var(--accent);
+  font-size: 0.82rem;
+  margin-top: 0.17rem;
+}
+.rail time {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rail time small {
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+.rail .here div {
+  color: var(--accent);
+  font-weight: 770;
+}
+@media (min-width: 800px) {
+  .track-layout {
+    grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.2fr);
+  }
+  .rail {
+    grid-row: span 2;
+  }
+  .trip-focus {
+    padding: 1.5rem;
+  }
+}
+.rail header span {
+  white-space: nowrap;
+}
+.rail header h2 {
+  text-wrap: pretty;
+}
+.rail li {
+  min-height: 4.1rem;
+  padding: 0.72rem 0;
+}
+.rail li.passed:not(:has(+ .here)) {
+  min-height: 3.5rem;
+}
+.rail li:has(+ .here) {
+  padding-bottom: 1.25rem;
+}
+.rail li.here:not(:first-child) {
+  padding-top: 1.25rem;
+}
+@media (max-width: 355px) {
+  .student-shell .nav-inner .nav-brand {
+    gap: 0.38rem;
+  }
+  .student-shell .nav-inner .nav-brand .block {
+    font-size: 0.84rem;
+  }
+  .student-shell .nav-inner {
+    gap: 0.4rem;
+    padding-inline: 0.65rem;
+  }
+  .review-stops .ride-pair span {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+}
+.trip-focus .student-eta-message {
+  background: var(--surface);
+}
+.student-shell .student-content {
+  padding-top: 1rem;
+}
+.commute-start .qr-window {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.commute .running-bus {
+  padding: 0.75rem 0.95rem;
+  line-height: 1.35;
+}
+.coming-up .directions {
+  margin-block: 0.7rem;
+}
+.commute .service-list button {
+  padding: 0.86rem 0;
+  gap: 0.65rem;
+}
+.commute .service-list .direction-copy {
+  display: block;
+  color: var(--accent);
+  font-size: 0.77rem;
+  font-weight: 640;
+  margin-top: 0.25rem;
+}
+.commute .service-list small {
+  line-height: 1.25;
+  font-size: 0.84rem;
+}
+@media (max-width: 767px) {
+  .commute .campus-art {
+    height: clamp(110px, 31vw, 168px);
+    margin-top: -1rem;
+    background-position: 57% 57%;
+  }
+  .commute-start .plan-launch {
+    min-height: 54px;
+    margin-top: -2.1rem;
+  }
+  .commute-start {
+    gap: 0.8rem;
+  }
+}
+.stop-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-inline: 0.85rem;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+.stop-search:focus-within {
+  outline: 3px solid var(--focus);
+}
+.stop-search input {
+  font-size: 1rem;
+  min-height: 46px;
+  color: var(--text);
+  min-width: 0;
+  flex: 1;
+  outline: none;
+}
+.stop-choices > p {
+  padding: 1rem 0;
+}
+.stop-choices > p button {
+  color: var(--accent);
+  padding-bottom: 0;
+}
+.plan .departure {
+  gap: 0.4rem;
+}
+.departure p.schedule-label {
+  justify-content: space-between;
+  line-height: 1;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.service-summary span {
+  min-width: 0;
+}
+.departure .service-summary {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  line-height: 1.4;
+  font-size: 0.8rem;
+  gap: 0.4rem;
+}
+.service-summary svg {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--accent);
+}
+.departure div time {
+  color: var(--accent);
+}
+.departure footer {
+  margin-top: 0.4rem;
+}
+.student-shell .seat-selection-flow {
+  gap: 0.85rem;
+}
+.review-stops {
+  padding: 1rem;
+  border-radius: 16px;
+  background: var(--surface-subtle);
+}
+.review-stops header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.review-stops .ride-pair {
+  font-size: 1rem;
+  gap: 1.15rem;
+}
+.review-stops .ride-pair span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+.review-stops time {
+  word-spacing: 0.1rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.review-stops .ride-pair span:first-child:after {
+  height: calc(100% + 0.7rem);
+}
+.review-stops > strong {
+  display: block;
+  margin-top: 0.6rem;
+  color: var(--warning);
+}
+.seat-tally {
+  font-size: 1.05rem;
+  font-weight: 730;
+  margin-top: 0.25rem;
+}
+.seat-full {
+  color: var(--warning);
+  font-size: 0.93rem;
+  font-weight: 650;
+}
+.student-shell .seat-confirmation-bar {
+  border: 0;
+  padding: 0;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.student-shell .seat-confirmation-bar span,
+.student-shell .seat-confirmation-bar p {
+  font-size: 0.91rem;
+  line-height: 1.43;
+}
+.seat-confirmation-bar > span:empty {
+  display: none;
+}
+.seat-confirmation-bar .btn-primary {
+  flex: 1;
+}
+.student-shell .walk-in-alternative {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--border);
+  padding: 1rem 0 0;
+  border-radius: 0;
+  font-size: 0.87rem;
+  gap: 0.4rem;
+}
+.walk-in-alternative strong {
+  display: block;
+  color: var(--text);
+  font-size: 0.94rem;
+}
+.student-shell .walk-in-alternative .btn-ghost {
+  color: var(--accent);
+  background: var(--surface-selected);
+}
+.promotion {
+  color: var(--accent);
+  font-size: 0.85rem;
+  margin-top: 0.35rem;
+}
+.promotion summary {
+  font-weight: 650;
+  line-height: 1.5;
+  padding: 0.6rem 0;
+}
+.promotion small {
+  display: block;
+}
+.empty-stop {
+  background: url("/images/shelter.svg") center/contain no-repeat;
+  width: min(86%, 225px);
+  height: 105px;
 }

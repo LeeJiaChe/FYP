@@ -142,10 +142,10 @@ export function AdminTripEtaPanel({
           <>
             <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
               <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-                Next stop ({nextStop?.stopCode.replaceAll("_"," ") ?? "N/A"})
+                Next · {nextStop?.stopName ?? "Unknown stop"}
               </span>
               <strong className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
-                {nextStopMinutes !== null ? `~${nextStopMinutes} min` : "No ETA"}
+                {nextStopMinutes === 0 ? "Estimate elapsed" : nextStopMinutes !== null ? `≈${nextStopMinutes} min` : "No ETA"}
               </strong>
               {nextStop?.estimatedArrival && (
                 <small className="block text-[10px] text-slate-500">
@@ -156,10 +156,10 @@ export function AdminTripEtaPanel({
 
             <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
               <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-                Last stop ({finalStop?.stopCode.replaceAll("_"," ") ?? "Final"})
+                Last · {finalStop?.stopName ?? "Final stop"}
               </span>
               <strong className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
-                {finalStopMinutes !== null ? `~${finalStopMinutes} min` : "No ETA"}
+                {finalStopMinutes === 0 ? "Estimate elapsed" : finalStopMinutes !== null ? `≈${finalStopMinutes} min` : "No ETA"}
               </strong>
               {finalStop?.estimatedArrival && (
                 <small className="block text-[10px] text-slate-500">
@@ -172,7 +172,7 @@ export function AdminTripEtaPanel({
 
         <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
           <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-            Traffic impact
+            {eta.trafficImpactMinutes === null ? "Estimate updated" : "Traffic impact"}
           </span>
           <strong
             className={`text-sm font-bold tabular-nums ${
@@ -183,16 +183,16 @@ export function AdminTripEtaPanel({
           >
             {eta.trafficImpactMinutes !== null
               ? `+${eta.trafficImpactMinutes} min`
-              : "N/A"}
+              : formatShuttleTime(eta.generatedAt)}
           </strong>
           <small className="block text-[10px] text-slate-500">
-            vs historical traffic baseline
+            {eta.trafficImpactMinutes === null ? "Malaysia time" : "vs historical traffic baseline"}
           </small>
         </div>
 
         <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
           <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
-            Schedule difference
+            Estimated difference
           </span>
           <strong
             className={`text-sm font-bold tabular-nums ${
@@ -205,14 +205,14 @@ export function AdminTripEtaPanel({
           >
             {nextStop
               ? nextStop.scheduleVarianceMinutes > 0
-                ? `+${nextStop.scheduleVarianceMinutes} min late`
+                ? `+${nextStop.scheduleVarianceMinutes} min`
                 : nextStop.scheduleVarianceMinutes < 0
                   ? `${nextStop.scheduleVarianceMinutes} min ahead`
                   : "On timetable"
               : "N/A"}
           </strong>
           <small className="block text-[10px] text-slate-500">
-            vs planned arrival
+            vs scheduled arrival at next stop
           </small>
         </div>
       </div>

@@ -566,3 +566,236 @@
     padding: 1rem 1.15rem;
   }
 }
+
+/* Keep the hold, scanner and passenger controls together on the duty console. */
+.driver-content .driver-mission-controls {
+  width: 100%;
+  justify-content: space-between;
+}
+.driver-content .driver-mission-controls .active-trip-status .badge {
+  font-size: 1rem;
+  text-transform: none;
+  padding: 0.4rem 0.85rem;
+  background: var(--surface-selected);
+  color: var(--accent);
+}
+.driver-content .driver-mission-controls .active-trip-status .badge-amber {
+  color: var(--warning);
+  background: var(--warning-subtle);
+}
+.driver-content .driver-mission-header {
+  padding: 0 0 0.5rem;
+}
+.driver-content .driver-service-times div:first-child dd {
+  font-size: 1.16rem;
+  line-height: 1.25;
+  color: var(--accent);
+  font-weight: 720;
+}
+.driver-content .driver-passenger-load {
+  padding: 0.35rem;
+}
+.driver-content .driver-passenger-load span {
+  padding: 0.5rem;
+  border-radius: 0.65rem;
+  gap: 0.2rem;
+}
+.driver-content .driver-passenger-load span[data-priority="true"] {
+  background: var(--surface-selected);
+  color: var(--accent);
+  font-weight: 640;
+}
+.driver-content .driver-passenger-load span[data-priority="true"] strong {
+  color: inherit;
+}
+.driver-content .driver-primary-area {
+  padding: 0;
+  border: 0;
+}
+.driver-content .driver-primary-area .dwell {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 0.7rem;
+  padding: 0.55rem 0.9rem;
+  font-weight: 560;
+}
+.driver-content .driver-primary-area .dwell strong {
+  margin-left: auto;
+  font-size: 1.17rem;
+}
+.driver-content .driver-context-actions button {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+@media (min-width: 760px) and (max-height: 910px) {
+  .driver-content .driver-view-nav {
+    margin: 0.6rem 0 0.2rem;
+  }
+  .driver-content .driver-service-times {
+    margin-block: 0.5rem;
+  }
+  .driver-content .driver-trip-selector {
+    padding-block: 0.8rem;
+  }
+}
+
+.schedule-tools label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(100%, 24rem);
+  margin-right: auto;
+}
+.schedule-tools label svg {
+  position: absolute;
+  left: 0.9rem;
+  color: var(--text-secondary);
+}
+.schedule-tools label .input-field {
+  width: 100%;
+  padding-left: 2.55rem;
+}
+.schedule-tools [role="group"] {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0.22rem;
+}
+.schedule-tools button {
+  min-height: 38px;
+  font-size: 0.86rem;
+  font-weight: 610;
+}
+.driver-shell .schedule-tools button {
+  min-height: 48px;
+}
+.schedule-blocks {
+  margin-bottom: 0;
+}
+.schedule-blocks summary {
+  padding: 0.35rem 0 0.65rem;
+}
+.admin-shell .schedule-tools {
+  margin: 0.55rem 0 0.15rem;
+}
+.admin-shell .timetable-days > section {
+  padding: 0;
+}
+.admin-shell .timetable-days > section > h2 {
+  background: var(--surface-subtle);
+  font-size: 0.91rem;
+  font-weight: 700;
+  border: 0;
+  border-radius: 13px 13px 0 0;
+  padding: 0.74rem 1rem;
+  letter-spacing: 0;
+}
+.admin-shell .timetable-days article {
+  padding: 0.82rem 1rem;
+  align-items: center;
+}
+.admin-shell .timetable-days article time {
+  font-size: 1.06rem;
+  align-self: start;
+}
+.admin-shell .timetable-days article small {
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.admin-shell .timetable-days article .badge {
+  white-space: normal;
+  line-height: 1.35;
+  font-weight: 650;
+  text-transform: none;
+  font-size: 0.8rem;
+}
+
+.admin-shell .timetable-days article .badge-amber {
+  background: var(--warning-subtle);
+  color: var(--warning);
+}
+.admin-shell .timetable-days article .row-actions {
+  justify-content: flex-end;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.admin-shell .timetable-days article .row-actions button {
+  padding: 0.42rem 0.48rem;
+  font-size: 0.81rem;
+  min-height: 36px;
+}
+.transition-note {
+  color: var(--warning);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.transition-note summary {
+  font-weight: 650;
+  cursor: pointer;
+  padding: 0.17rem 0;
+}
+.dispatch aside .duty-alert {
+  display: grid;
+  gap: 0.18rem;
+  font-variant-numeric: tabular-nums;
+  padding: 0.7rem 0;
+}
+.dispatch .duty-alert strong {
+  color: var(--warning);
+}
+.dispatch .duty-alert span {
+  color: var(--text);
+}
+.admin-shell .live-trip-selector {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+}
+.admin-shell .live-trip-selector label {
+  font-size: 0.95rem;
+}
+.admin-shell .live-trip-selector label small,
+.admin-shell .live-occupancy-summary dt {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+.admin-shell .live-occupancy-summary dd {
+  font-size: 1.05rem;
+}
+.admin-shell .live-occupancy-summary h2,
+.admin-shell .admin-eta-panel h3 {
+  font-size: 1rem;
+}
+.admin-shell .admin-eta-panel .grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  justify-content: space-between;
+  padding: 0.85rem;
+}
+.admin-shell .admin-eta-panel .grid span {
+  font-size: 0.83rem;
+  font-weight: 560;
+  line-height: 1.3;
+}
+.admin-shell .admin-eta-panel .grid small {
+  font-size: 0.8rem;
+}
+.admin-shell .admin-eta-panel .grid strong {
+  font-size: 1.08rem;
+}
+@media (min-width: 1100px) {
+  .admin-shell .timetable-days article {
+    grid-template-columns: 3.6rem minmax(0, 1.16fr) minmax(10rem, 0.87fr) 7.5rem min(23vw, 20.5rem);
+    gap: 0.65rem;
+  }
+  .admin-shell .live-trip-selector {
+    grid-template-columns: auto minmax(13rem, 1fr) minmax(20rem, 1.45fr);
+  }
+}

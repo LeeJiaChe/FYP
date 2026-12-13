@@ -23,7 +23,7 @@ export default function LiveMonitoringTab({
   return (
     <div className="live-operations animate-fade-in">
       <header className="live-operations-header">
-        <div><p className="eyebrow">Live operations</p><h1 className="section-title">Current fleet activity</h1><p className="section-subtitle">Follow a shuttle, check capacity and review stop events.</p></div>
+        <div><p className="eyebrow">Live operations</p><h1 className="section-title">Current fleet activity</h1></div>
         <button
           onClick={onRefresh}
           className="btn-ghost"
@@ -35,11 +35,11 @@ export default function LiveMonitoringTab({
       <div className="live-trip-selector">
         <Activity aria-hidden />
         <label htmlFor="live-trip-select">
-          <span>Select Active Trip to Monitor</span>
+          <span>Monitor a shuttle</span>
           <small>Boarding or in service</small>
         </label>
             <select
-              id="live-trip-select"
+              id="live-trip-select" aria-label="Select Active Trip to Monitor"
               value={selectedTripId || ""}
               onChange={(e) => setSelectedTripId(e.target.value || null)}
               className="input-field"
@@ -50,7 +50,7 @@ export default function LiveMonitoringTab({
               ) : (
                 trips.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.routeName} ({t.busPlateNumber}) · {t.status}
+                    {t.routeName} ({t.busPlateNumber}) · {t.status === "BOARDING" ? "Boarding" : "In service"}
                   </option>
                 ))
               )}
@@ -58,7 +58,7 @@ export default function LiveMonitoringTab({
       </div>
       {liveTripDetails && (
         <div className="live-eta-section my-4">
-          <AdminTripEtaPanel tripId={selectedTripId} />
+          <AdminTripEtaPanel key={selectedTripId} tripId={selectedTripId} />
         </div>
       )}
 
@@ -70,7 +70,7 @@ export default function LiveMonitoringTab({
                 <p className="eyebrow">Current segment occupancy</p>
                 <h2>Bus {liveTripDetails.busPlateNumber}</h2>
                 <p>
-                  {liveTripDetails.routeName} • Departs:{" "}
+                  {liveTripDetails.routeName} · Scheduled departure{" "}
                   {formatMytTime(liveTripDetails.departureTime)} MYT
                 </p>
                 <small>
@@ -85,7 +85,7 @@ export default function LiveMonitoringTab({
                 </strong>
               </div>
               <span className="badge badge-blue">
-                {liveTripDetails.status}
+                {liveTripDetails.status === "BOARDING" ? "Boarding" : "In service"}
               </span>
             </header>
 

@@ -91,9 +91,10 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await page.getByRole("button", { name: "Confirm Reservation" }).click();
 
   await expect(page.getByText("Seat confirmed", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Your QR code appears when boarding opens/)).toBeVisible();
   const bookingArticle = page.getByRole("article").filter({ hasText: "TAR UMT → Wangsa Maju Section 2" });
   await expect(bookingArticle).toBeVisible();
-  await bookingArticle.getByRole("button", { name: /Reserved Pass/ }).click();
+  await bookingArticle.getByRole("button", { name: "View reservation" }).click();
   const earlyPass = page.getByRole("dialog", { name: /Reserved Boarding Pass/ });
   await expect(earlyPass.getByText("Boarding is closed at your stop")).toBeVisible();
   await expect(earlyPass.getByRole("img")).toHaveCount(0);
@@ -150,7 +151,7 @@ test("student reserves a journey and the driver verifies its QR pass exactly onc
   await expect(admin.getByRole("term").filter({ hasText: "Checked-in" }).locator("..").getByRole("definition")).toHaveText("1");
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 18_000 });
   await expect(page.getByText("Boarded via QR")).toBeVisible();
-  await expect(page.getByText(/Your boarding pass is available below/)).toHaveCount(0);
+  await expect(page.getByText(/Your QR code appears when boarding opens/)).toHaveCount(0);
   await expect(page.getByText("Drop-off at Wangsa Maju Section 2")).toBeVisible();
   await page.getByRole("button", { name: "Exit Pass" }).click();
   const exit = page.getByRole("dialog", { name: "Exit / Alighting Pass" });
@@ -294,6 +295,11 @@ test("persisted GPS remains explicitly simulated and never timetable-derived", a
   await select.selectOption(tripId);
   await expect(page.getByText("Simulated GPS / Prototype", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Latest sample", { exact: true })).toBeVisible();
+  const route = page.getByRole("region", { name: "Route progress" });
+  await expect(route.locator('[aria-current="step"]')).toContainText("Hospital ATM Tuanku Mizan");
+  await expect(route.getByText("Departed", { exact: true })).toBeVisible();
+  await expect(route.getByText("Sched. arr.", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Service status" })).not.toContainText("Delay report");
   expect((await subscription).status()).toBe(200);
 });
 

@@ -71,6 +71,9 @@ export interface TripListItem {
     position: number;
     stopCode: string;
     stopName: string;
+    latitude: number;
+    longitude: number;
+    boardingStartedAt?: string | null;
     plannedArrival: string;
     plannedDeparture: string;
     boardingDeadline: string;
